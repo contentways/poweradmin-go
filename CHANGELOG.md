@@ -1,5 +1,12 @@
 # Changelog
 
+## [v4.2.1](https://github.com/contentways/poweradmin-go/releases/tag/v4.2.1)
+
+### Bug Fixes
+
+- **records**: allow explicit zero values in bulk updates
+- **errors**: preserve structured Poweradmin error data
+
 ## [v4.2.0](https://github.com/contentways/poweradmin-go/releases/tag/v4.2.0)
 
 ### Features
