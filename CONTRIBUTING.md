@@ -112,3 +112,17 @@ The linter config is in `.golangci.yaml`. Please do not disable linter rules wit
 ## License
 
 By contributing, you agree that your contributions will be licensed under the same license as this project.
+
+## Release workflow
+
+Releaser-pleaser runs after pushes to `main` and uses the built-in
+`GITHUB_TOKEN`. After changing a release PR label or description, use
+**Actions → Releaser-pleaser → Run workflow** on `main` to refresh it before
+the next push. This runs the actual release process, including any pending
+release publication. PR edits and labels do not start a privileged workflow.
+
+If GitHub requests approval for CI on a bot-created release PR, review the
+diff and choose **Approve workflows to run**. Check both CI jobs before
+merging. After merging, verify the release tag and the version in
+`poweradmin/version.go`. Codecov upload failures fail the test job on
+`main` and remain advisory on pull requests.
