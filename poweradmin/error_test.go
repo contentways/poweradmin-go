@@ -3,8 +3,11 @@
 package poweradmin
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -116,5 +119,43 @@ func TestIsConflict(t *testing.T) {
 	}
 	if IsConflict(errors.New("boom")) {
 		t.Error("IsConflict(plain error) = true, want false")
+	}
+}
+
+func TestBulkErrorData(t *testing.T) {
+	client, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"success":false,"message":"Bulk operations failed","data":{"errors":["Operation 1: invalid content"],"failed":1}}`))
+	})
+	result, resp, err := client.Record.Bulk(t.Context(), 5, []BulkRecordOperation{{Action: "delete", RecordID: "42"}})
+	apiErr, ok := errors.AsType[*APIError](err)
+	if !ok || result != nil || resp == nil || apiErr.StatusCode != 400 {
+		t.Fatalf("unexpected bulk response: %v", err)
+	}
+	var data struct {
+		Errors []string
+		Failed int
+	}
+	if err := json.Unmarshal(apiErr.Data(), &data); err != nil {
+		t.Fatal(err)
+	}
+	if data.Failed != 1 || len(data.Errors) != 1 || data.Errors[0] != "Operation 1: invalid content" {
+		t.Fatalf("data = %+v", data)
+	}
+	if err.Error() != "poweradmin: HTTP 400: Bulk operations failed" {
+		t.Fatal(err)
+	}
+}
+func TestAPIErrorData(t *testing.T) {
+	for _, body := range []string{`{"success":false}`, `{"data":null}`, "plain text"} {
+		if e := newAPIError(500, []byte(body)); e.Data() != nil {
+			t.Errorf("unexpected data for %s", body)
+		}
+	}
+	for _, body := range []string{`{"data":["private"]}`, `{"error":{"message":"denied","details":"reason"},"data":["private"]}`} {
+		e := newAPIError(403, []byte(body))
+		if strings.Contains(e.Error(), "private") || string(e.Data()) != `["private"]` {
+			t.Errorf("unexpected error: %v", e)
+		}
 	}
 }
