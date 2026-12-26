@@ -4,7 +4,9 @@ package poweradmin
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+	"reflect"
 	"strconv"
 	"testing"
 )
@@ -314,5 +316,36 @@ func TestRecordUpdateSendsOnlySetFields(t *testing.T) {
 	}
 	if want := map[string]any{"content": "192.0.2.10", "disabled": false}; !equalJSONMaps(got, want) {
 		t.Errorf("body = %v, want %v", got, want)
+	}
+}
+
+func TestBulkExplicitZeroValues(t *testing.T) {
+	client, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Operations []map[string]any `json:"operations"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+			return
+		}
+		want := []map[string]any{
+			{"action": "update", "id": "1", "name": "www"},
+			{"action": "update", "id": "2", "priority": 0.0, "disabled": false},
+			{"action": "update", "id": "3", "ttl": 0.0},
+			{"action": "update", "id": "4", "priority": 10.0, "disabled": true, "ttl": 60.0},
+		}
+		if !reflect.DeepEqual(body.Operations, want) {
+			t.Errorf("operations = %#v, want %#v", body.Operations, want)
+		}
+		writeEnvelope(t, w, http.StatusOK, map[string]any{"updated": 4})
+	})
+	_, _, err := client.Record.Bulk(t.Context(), 5, []BulkRecordOperation{
+		{Action: "update", RecordID: "1", Name: "www"},
+		{Action: "update", RecordID: "2", SetPriority: true, SetDisabled: true},
+		{Action: "update", RecordID: "3", SetTTL: true},
+		{Action: "update", RecordID: "4", Priority: 10, Disabled: true, TTL: 60},
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

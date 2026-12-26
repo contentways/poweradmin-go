@@ -232,14 +232,36 @@ type RecordUpdateRequest struct {
 }
 
 type BulkRecordOperation struct {
-	Action   string `json:"action"`
-	ID       string `json:"id,omitempty"`
-	Name     string `json:"name,omitempty"`
-	Type     string `json:"type,omitempty"`
-	Content  string `json:"content,omitempty"`
-	TTL      int    `json:"ttl,omitempty"`
-	Priority int    `json:"priority,omitempty"`
-	Disabled bool   `json:"disabled,omitempty"`
+	Action                           string `json:"action"`
+	ID                               string `json:"id,omitempty"`
+	Name                             string `json:"name,omitempty"`
+	Type                             string `json:"type,omitempty"`
+	Content                          string `json:"content,omitempty"`
+	TTL                              int    `json:"ttl,omitempty"`
+	Priority                         int    `json:"priority,omitempty"`
+	Disabled                         bool   `json:"disabled,omitempty"`
+	SetTTL, SetPriority, SetDisabled bool   `json:"-"`
+}
+
+// MarshalJSON distinguishes explicit zero values from omitted update fields.
+func (op BulkRecordOperation) MarshalJSON() ([]byte, error) {
+	type fields BulkRecordOperation
+	wire := struct {
+		fields
+		TTL      *int  `json:"ttl,omitempty"`
+		Priority *int  `json:"priority,omitempty"`
+		Disabled *bool `json:"disabled,omitempty"`
+	}{fields: fields(op)}
+	if op.SetTTL || op.TTL != 0 {
+		wire.TTL = &op.TTL
+	}
+	if op.SetPriority || op.Priority != 0 {
+		wire.Priority = &op.Priority
+	}
+	if op.SetDisabled || op.Disabled {
+		wire.Disabled = &op.Disabled
+	}
+	return json.Marshal(wire)
 }
 
 type BulkRecordsRequest struct {
