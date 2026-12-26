@@ -16,6 +16,16 @@ type APIError struct {
 	StatusCode int
 	Message    string
 	Details    string
+	data       string
+}
+
+// Data returns a copy of the JSON data from an error envelope, or nil
+// when absent or null. It may contain sensitive input. Avoid logging it.
+func (e *APIError) Data() json.RawMessage {
+	if e.data == "" {
+		return nil
+	}
+	return json.RawMessage(e.data)
 }
 
 func (e *APIError) Error() string {
@@ -48,13 +58,21 @@ func newAPIError(status int, body []byte) *APIError {
 	if err := json.Unmarshal(body, &env); err != nil {
 		return &APIError{StatusCode: status, Message: strings.TrimSpace(string(body))}
 	}
+	apiErr := &APIError{StatusCode: status, Message: env.Message}
+	if len(env.Data) > 0 && string(env.Data) != "null" {
+		apiErr.data = string(env.Data)
+	}
 	if env.Error != nil && env.Error.Message != "" {
-		return &APIError{StatusCode: status, Message: env.Error.Message, Details: env.Error.Details}
+		apiErr.Message, apiErr.Details = env.Error.Message, env.Error.Details
 	}
-	if env.Message != "" {
-		return &APIError{StatusCode: status, Message: env.Message}
+	if apiErr.Message == "" {
+		if apiErr.data != "" {
+			apiErr.Message = "API request failed"
+		} else {
+			apiErr.Message = strings.TrimSpace(string(body))
+		}
 	}
-	return &APIError{StatusCode: status, Message: strings.TrimSpace(string(body))}
+	return apiErr
 }
 
 // IsServiceUnavailable reports whether err is a 503 Service Unavailable API

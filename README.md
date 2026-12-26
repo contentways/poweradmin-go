@@ -274,6 +274,27 @@ zones, resp, err := client.Zone.List(ctx, poweradmin.ListOpts{
 _ = resp.Pagination // *schema.Pagination
 ```
 
+## Structured error responses
+
+For a failed bulk request, Poweradmin can return per-operation diagnostics
+in `data.errors`. Keep treating the request as failed even if counters are
+present, as the transaction may have rolled back.
+
+```go
+if apiErr, ok := errors.AsType[*poweradmin.APIError](err); ok {
+    var details struct{ Errors []string }
+    if data := apiErr.Data(); data != nil {
+        if decodeErr := json.Unmarshal(data, &details); decodeErr != nil {
+            return decodeErr
+        }
+        // Inspect details.Errors without logging sensitive record values.
+    }
+}
+```
+
+`Data()` returns nil for absent or null data. Use keyed `APIError` literals
+when constructing errors in tests.
+
 ## Retries
 
 `WithRetry(n)` enables automatic replays on transient failures with
