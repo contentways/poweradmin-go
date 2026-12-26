@@ -2,17 +2,17 @@ name: Releaser-pleaser
 on:
   push:
     branches: [main]
-  pull_request_target:
-    types:
-      - edited
-      - labeled
-      - unlabeled
+  workflow_dispatch:
+permissions: {}
 concurrency:
-  group: releaser-pleaser
-  cancel-in-progress: true
+  group: releaser-pleaser-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   releaser-pleaser:
-    if: github.repository == 'contentways/poweradmin-go'
+    if: github.repository == 'contentways/poweradmin-go' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      pull-requests: write
     runs-on: ubuntu-latest
     steps:
       - name: releaser-pleaser
@@ -20,6 +20,6 @@ jobs:
         with:
           extra-files: |
             poweradmin/version.go
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          token: ${{ github.token }}
           owner: Contentways
           repo: poweradmin-go
