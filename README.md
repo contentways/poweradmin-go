@@ -260,6 +260,23 @@ the new request fields and leave the new result fields empty.
 | `User.Groups`, `User.PermTemplName`                     | memberships and template name in user responses |
 | `GroupClient.DeleteWithOpts`, `GroupDeleteOpts.Confirm` | delete a group that still owns zones; without it 4.5 answers 409 (`IsConflict`) |
 
+## Explicit zero values in bulk updates
+
+Bulk operations omit zero values by default. To re-enable a record and reset
+its priority while preserving its TTL, use a keyed literal:
+
+```go
+op := poweradmin.BulkRecordOperation{
+    Action: "update", RecordID: "42",
+    Disabled: false, SetDisabled: true,
+    Priority: 0, SetPriority: true,
+}
+```
+
+Use `SetTTL: true` to send a zero TTL where supported. Non-zero values are
+always sent. Existing callers using unkeyed operation literals must switch
+to keyed fields when upgrading.
+
 ## Pagination
 
 List endpoints accept a `ListOpts` containing `Page` and `PerPage`. The

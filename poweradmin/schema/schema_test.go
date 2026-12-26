@@ -32,3 +32,22 @@ func TestZoneCreateRequestOwnerEncoding(t *testing.T) {
 		})
 	}
 }
+
+func TestBulkRecordOperationJSON(t *testing.T) {
+	for _, tc := range []struct {
+		op   BulkRecordOperation
+		want string
+	}{
+		{BulkRecordOperation{Action: "update", ID: "42"}, `{"action":"update","id":"42"}`},
+		{BulkRecordOperation{Action: "update", ID: "42", SetTTL: true, SetDisabled: true, SetPriority: true}, `{"action":"update","id":"42","ttl":0,"priority":0,"disabled":false}`},
+		{BulkRecordOperation{Action: "create", TTL: 60, Priority: 1, Disabled: true}, `{"action":"create","ttl":60,"priority":1,"disabled":true}`},
+	} {
+		got, err := json.Marshal(tc.op)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(got) != tc.want {
+			t.Errorf("got %s, want %s", got, tc.want)
+		}
+	}
+}

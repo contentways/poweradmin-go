@@ -76,6 +76,9 @@ type BulkRecordOperation struct {
 	TTL      int
 	Priority int
 	Disabled bool
+	// Set these flags to send a zero value explicitly. Otherwise zero values
+	// are omitted so a partial update leaves the corresponding fields alone.
+	SetTTL, SetPriority, SetDisabled bool
 }
 
 // BulkRecordsResult is the outcome of a bulk records call. The API reports
@@ -213,14 +216,17 @@ func (r *RecordClient) BulkWithOpts(ctx context.Context, zoneID int, ops []BulkR
 	schemaOps := make([]schema.BulkRecordOperation, len(ops))
 	for i, op := range ops {
 		schemaOps[i] = schema.BulkRecordOperation{
-			Action:   op.Action,
-			ID:       op.RecordID,
-			Name:     op.Name,
-			Type:     op.Type,
-			Content:  op.Content,
-			TTL:      op.TTL,
-			Priority: op.Priority,
-			Disabled: op.Disabled,
+			Action:      op.Action,
+			ID:          op.RecordID,
+			SetTTL:      op.SetTTL,
+			SetPriority: op.SetPriority,
+			SetDisabled: op.SetDisabled,
+			Name:        op.Name,
+			Type:        op.Type,
+			Content:     op.Content,
+			TTL:         op.TTL,
+			Priority:    op.Priority,
+			Disabled:    op.Disabled,
 		}
 	}
 	req := schema.BulkRecordsRequest{Operations: schemaOps, Comment: opts.Comment}
