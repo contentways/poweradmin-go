@@ -31,7 +31,7 @@ jobs:
           go-version: ${{ matrix.go-version }}
       - run: go test -coverprofile=coverage.txt -v -race ./poweradmin/...
       - run: go tool cover -func=coverage.txt
-      - uses: codecov/codecov-action@e79a6962e0d4c0c17b229090214935d2e33f8354 # v6
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         if: >
           !startsWith(github.head_ref, 'renovate/') &&
           !startsWith(github.head_ref, 'releaser-pleaser--')
