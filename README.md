@@ -77,19 +77,14 @@ example names and IDs with your own before running any write operation.
 | ------------- | --------------------------------------------- | ---------- | ------ |
 | 4.x           | `github.com/contentways/poweradmin-go/v4/...` | 4.3.0+     | ≥ 1.26.3 for v4.2.1 |
 | 3.x           | `github.com/contentways/poweradmin-go/v3/...` | 4.3.0+     | ≥ 1.26 |
-| 1.1.x         | `contentways.dev/contentways/poweradmin-go/...` | 4.3.0+   | ≥ 1.26 |
-| 1.0.x         | `contentways.dev/contentways/poweradmin-go/...` | < 4.3.0  | ≥ 1.26 |
 
 See [Resources](#resources) for endpoint availability and
 [Poweradmin 4.5 additions](#poweradmin-45-additions) for optional fields.
 An older server may return HTTP 404 for an unavailable endpoint or ignore
 an unsupported request field.
 
-Poweradmin 4.3.0 standardized the v2 API so every endpoint wraps its payload
-under a named key (`data.zones`, `data.records`, `data.rrset`, …). Earlier
-releases returned most collection and single-resource endpoints as bare
-arrays/objects. Pick the client line that matches your server: use 1.0.x
-against Poweradmin older than 4.3.0, and a newer line against 4.3.0 and newer.
+Both SDK versions require Poweradmin 4.3.0 or later because they expect
+named response fields such as `data.zones`, `data.records` and `data.rrset`.
 
 ### Upgrading from v3
 
