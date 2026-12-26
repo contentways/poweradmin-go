@@ -130,6 +130,8 @@ Two authentication methods are supported:
 poweradmin.WithAPIKey(os.Getenv("POWERADMIN_API_KEY"))
 
 // HTTP Basic auth.
+// Requires api.basic_auth_enabled = true in Poweradmin.
+// Disabled by default.
 poweradmin.WithBasicAuth(os.Getenv("POWERADMIN_USER"), os.Getenv("POWERADMIN_PASSWORD"))
 ```
 
