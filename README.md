@@ -1,24 +1,89 @@
 # poweradmin-go
 
-A Go client library for the [Poweradmin](https://www.poweradmin.org/) DNS
-management API (v2).
+A Go client for the [Poweradmin](https://www.poweradmin.org/) DNS management
+API v2. Manage zones, records, DNSSEC keys, users and groups from Go.
+
+[Go reference](https://pkg.go.dev/github.com/contentways/poweradmin-go/v4/poweradmin) ·
+[Releases](https://github.com/contentways/poweradmin-go/releases) ·
+[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+
+## Installation
+
+In a Go module, install the latest v4 SDK. Version 4.2.1 requires Go 1.26.3
+or newer.
+
+```sh
+go get github.com/contentways/poweradmin-go/v4/poweradmin@latest
+```
+
+## Quickstart
+
+Set `POWERADMIN_URL` to the instance URL (for example
+`https://dns.example.com`). The client appends `/api/v2` automatically.
+Supply `POWERADMIN_API_KEY` through your environment or secret manager.
+A key with read access to zones is sufficient for this example.
+
+Save the following as `main.go` and run `go run .` to list the visible zones.
 
 ```go
-import "github.com/contentways/poweradmin-go/v4/poweradmin"
+package main
+
+import (
+    "context"
+    "fmt"
+    "log"
+    "os"
+    "time"
+
+    "github.com/contentways/poweradmin-go/v4/poweradmin"
+)
+
+func main() {
+    client, err := poweradmin.NewClient(
+        poweradmin.WithBaseURL(os.Getenv("POWERADMIN_URL")),
+        poweradmin.WithAPIKey(os.Getenv("POWERADMIN_API_KEY")),
+        poweradmin.WithRetry(3),
+    )
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+    defer cancel()
+    zones, err := client.Zone.All(ctx)
+    if err != nil {
+        log.Fatal(err)
+    }
+    for _, z := range zones {
+        fmt.Printf("[%d] %s (%s)\n", z.ID, z.Name, z.Type)
+    }
+}
 ```
+
+From a checkout of this repository, the [example CLI](examples/main.go)
+uses the same environment variables:
+
+```sh
+go run ./examples list-zones
+go run ./examples list-records example.com
+```
+
+The snippets below assume an initialized `client` and context `ctx`. Replace
+example names and IDs with your own before running any write operation.
 
 ## Version compatibility
 
 | poweradmin-go | Import path                                   | Poweradmin | Go     |
 | ------------- | --------------------------------------------- | ---------- | ------ |
-| 4.x           | `github.com/contentways/poweradmin-go/v4/...` | 4.3.0+     | ≥ 1.26 |
+| 4.x           | `github.com/contentways/poweradmin-go/v4/...` | 4.3.0+     | ≥ 1.26.3 for v4.2.1 |
 | 3.x           | `github.com/contentways/poweradmin-go/v3/...` | 4.3.0+     | ≥ 1.26 |
 | 1.1.x         | `contentways.dev/contentways/poweradmin-go/...` | 4.3.0+   | ≥ 1.26 |
 | 1.0.x         | `contentways.dev/contentways/poweradmin-go/...` | < 4.3.0  | ≥ 1.26 |
 
-Some features need a newer server; they are marked in
-[Resources](#resources). Calling them against an older Poweradmin returns a
-404 error.
+See [Resources](#resources) for endpoint availability and
+[Poweradmin 4.5 additions](#poweradmin-45-additions) for optional fields.
+An older server may return HTTP 404 for an unavailable endpoint or ignore
+an unsupported request field.
 
 Poweradmin 4.3.0 standardized the v2 API so every endpoint wraps its payload
 under a named key (`data.zones`, `data.records`, `data.rrset`, …). Earlier
@@ -61,59 +126,16 @@ Fixes and additions that change behaviour:
 - With `WithRetry`, POST and PATCH are no longer replayed on 5xx or network
   errors (see [Retries](#retries)).
 
-## Installation
-
-```sh
-go get github.com/contentways/poweradmin-go/v4
-```
-
-Requires Go 1.26 or newer.
-
-## Quickstart
-
-```go
-package main
-
-import (
-    "context"
-    "fmt"
-    "log"
-
-    "github.com/contentways/poweradmin-go/v4/poweradmin"
-)
-
-func main() {
-    client, err := poweradmin.NewClient(
-        poweradmin.WithBaseURL("https://dns.example.com"),
-        poweradmin.WithAPIKey("your-api-key"),
-        poweradmin.WithRetry(3),
-    )
-    if err != nil {
-        log.Fatal(err)
-    }
-
-    zones, err := client.Zone.All(context.Background())
-    if err != nil {
-        log.Fatal(err)
-    }
-    for _, z := range zones {
-        fmt.Printf("[%d] %s (%s)\n", z.ID, z.Name, z.Type)
-    }
-}
-```
-
-A more complete CLI example lives in [`examples/main.go`](examples/main.go).
-
 ## Authentication
 
 Two authentication methods are supported:
 
 ```go
 // API key (recommended) — sent as an Authorization: Bearer token.
-poweradmin.WithAPIKey("your-api-key")
+poweradmin.WithAPIKey(os.Getenv("POWERADMIN_API_KEY"))
 
 // HTTP Basic auth.
-poweradmin.WithBasicAuth("user", "password")
+poweradmin.WithBasicAuth(os.Getenv("POWERADMIN_USER"), os.Getenv("POWERADMIN_PASSWORD"))
 ```
 
 ## Client options
@@ -126,13 +148,13 @@ poweradmin.WithBasicAuth("user", "password")
 | `WithAPIVersion`        | Override API version prefix (default `v2`)           |
 | `WithHTTPClient`        | Inject a custom `*http.Client`                       |
 | `WithTimeout`           | HTTP timeout (default 30s)                           |
-| `WithRetry`             | Retry on network errors, 429, and 5xx                |
+| `WithRetry`             | Retry transient failures by [method](#retries)                |
 | `WithRetryBackoff`      | Custom backoff strategy (defaults to exp + jitter)   |
 | `WithDebugWriter`       | Log requests to an `io.Writer` (e.g. `os.Stderr`)    |
 
 ## Resources
 
-The client exposes the Poweradmin API resources as services on the client:
+Endpoint paths below are relative to `/api`.
 
 | Service                       | Endpoint                          |
 | ----------------------------- | --------------------------------- |
@@ -148,11 +170,28 @@ The client exposes the Poweradmin API resources as services on the client:
 | `client.Server`               | `/v2/server/status` (4.5+)        |
 | `client.DynamicDNS`           | `/v2/dynamic-dns` (4.5+)          |
 
-Each list endpoint provides:
+### Looking up records
 
-- `List(ctx, opts)` — one page of results plus the raw `*Response`
-- `All(ctx, ...)` — iterates all pages and returns a single slice
-- `GetByName(ctx, name)` — convenience lookup (linear scan over pages)
+Use `Zone.GetByName` to find the zone ID, then list a single record type.
+Keep record IDs as strings. Some Poweradmin backends return opaque IDs.
+
+```go
+zone, _, err := client.Zone.GetByName(ctx, "example.com")
+if err != nil {
+    log.Fatal(err)
+}
+records, _, err := client.Record.List(ctx, zone.ID, poweradmin.RecordListOpts{Type: "A"})
+if err != nil {
+    log.Fatal(err)
+}
+for _, record := range records {
+    fmt.Println(record.ID, record.Name, record.Content)
+}
+```
+
+For a complete set of values at a given name and type, use
+`client.RRSet.Get(ctx, zone.ID, "www", "A")`. An RRSet upsert replaces the
+set, so include all values you want to keep.
 
 ## DNSSEC
 
@@ -162,6 +201,9 @@ records is part of `client.Zone`:
 
 ```go
 dnssec, _, err := client.Zone.SetDNSSEC(ctx, zoneID, true)
+if err != nil {
+    log.Fatal(err)
+}
 for _, ds := range dnssec.DSRecords {
     fmt.Printf("DS %d %d %d %s\n", ds.KeyTag, ds.Algorithm, ds.DigestType, ds.Digest)
 }
@@ -181,12 +223,10 @@ if err != nil {
     log.Fatal(err)
 }
 fmt.Println(key.DS) // publish these at the parent zone / registrar
-
-key, _, err = client.DNSSEC.SetKeyActive(ctx, zoneID, key.ID, false)
-
-keys, _, err := client.DNSSEC.ListKeys(ctx, zoneID)
-_, err = client.DNSSEC.Rectify(ctx, zoneID)
 ```
+
+Use `ListKeys` to inspect installed keys, `SetKeyActive` to change their
+state and `Rectify` to rectify the zone.
 
 The server validates algorithm and key size (e.g. `ecdsa256` needs 256 bits)
 and returns a 400 error with the reason otherwise. Changing keys requires the
@@ -208,8 +248,12 @@ status, _, err := client.Server.Status(ctx, poweradmin.ServerStatusOpts{
     Metrics: []string{"uptime", "udp-queries"}, // empty returns all metrics
 })
 if poweradmin.IsServiceUnavailable(err) {
-    // Poweradmin is up, but PowerDNS is not reachable (HTTP 503)
+    log.Fatal("PowerDNS is unreachable")
 }
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Println(status.Metrics)
 ```
 
 `status.Running` is always true when `err` is nil; a stopped or unreachable
@@ -234,12 +278,16 @@ owns, and the user needs `zone_content_edit_own` or
 res, _, err := client.DynamicDNS.Update(ctx, poweradmin.DynamicDNSUpdateOpts{
     Hostname:  "home.example.com",
     IPv4:      []string{"198.51.100.7"},
-    Dualstack: true, // also remove the AAAA records
 })
-if err == nil && !res.Changed {
-    // the records already had these addresses
+if err != nil {
+    log.Fatal(err)
+}
+if !res.Changed {
+    fmt.Println("Already up to date")
 }
 ```
+
+With only IPv4 supplied, setting `Dualstack: true` also removes the AAAA records.
 
 A scoped API key needs the create and update operations, plus delete when the
 update removes records. Unknown hostnames answer 404 (`IsNotFound`).
@@ -262,6 +310,7 @@ the new request fields and leave the new result fields empty.
 
 ## Explicit zero values in bulk updates
 
+Since SDK v4.2.1, you can explicitly send zero values.
 Bulk operations omit zero values by default. To re-enable a record and reset
 its priority while preserving its TTL, use a keyed literal:
 
@@ -271,6 +320,10 @@ op := poweradmin.BulkRecordOperation{
     Disabled: false, SetDisabled: true,
     Priority: 0, SetPriority: true,
 }
+_, _, err := client.Record.Bulk(ctx, zoneID, []poweradmin.BulkRecordOperation{op})
+if err != nil {
+    log.Fatal(err)
+}
 ```
 
 Use `SetTTL: true` to send a zero TTL where supported. Non-zero values are
@@ -279,33 +332,49 @@ to keyed fields when upgrading.
 
 ## Pagination
 
-List endpoints accept a `ListOpts` containing `Page` and `PerPage`. The
-`*Response` value carries pagination metadata; use `All` to consume every
-page transparently.
+`Zone`, `User`, `Group` and `Permission` accept `List(ctx, ListOpts)` and
+provide `All(ctx)` for collecting all pages. Records use
+`List(ctx, zoneID, RecordListOpts)` and `All(ctx, zoneID)`.
+`RRSet.List(ctx, zoneID)`, `ZoneTemplate.List(ctx)` and
+`PermissionTemplate.List(ctx)` take no pagination options.
+
+`GetByName` is available on zones, users, groups and both template services.
+Check for pagination metadata before reading it.
 
 ```go
 zones, resp, err := client.Zone.List(ctx, poweradmin.ListOpts{
     Page:    1,
     PerPage: 100,
 })
-_ = resp.Pagination // *schema.Pagination
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Printf("Received %d zones\n", len(zones))
+if page := resp.Meta.Pagination; page != nil {
+    fmt.Printf("Page %d of %d (%d zones total)\n", page.Page, page.LastPage, page.Total)
+}
 ```
 
 ## Structured error responses
 
+Since SDK v4.2.1, `APIError.Data()` exposes structured error details.
 For a failed bulk request, Poweradmin can return per-operation diagnostics
 in `data.errors`. Keep treating the request as failed even if counters are
-present, as the transaction may have rolled back.
+present, as the transaction may have rolled back. Use the following in place
+of the error check after the bulk call above.
 
 ```go
 if apiErr, ok := errors.AsType[*poweradmin.APIError](err); ok {
     var details struct{ Errors []string }
     if data := apiErr.Data(); data != nil {
         if decodeErr := json.Unmarshal(data, &details); decodeErr != nil {
-            return decodeErr
+            log.Printf("Cannot decode bulk diagnostics: %v", decodeErr)
         }
-        // Inspect details.Errors without logging sensitive record values.
+        log.Printf("Operation errors: %d", len(details.Errors))
     }
+}
+if err != nil {
+    log.Fatal(err)
 }
 ```
 
@@ -336,7 +405,8 @@ poweradmin.WithRetryBackoff(func(attempt int) time.Duration {
 poweradmin.WithDebugWriter(os.Stderr)
 ```
 
-One line is written per HTTP request: method, path, status, and duration.
+Debug output includes request paths, status codes, durations and retry attempts.
+Query parameters can contain names and email addresses.
 
 ## Development
 
@@ -351,7 +421,8 @@ pre-commit install
 Run the test suite:
 
 ```sh
-go test ./...
+go vet ./...
+go test -race -cover ./poweradmin/...
 ```
 
 Regenerate the interface stubs after changing a service:
@@ -359,6 +430,8 @@ Regenerate the interface stubs after changing a service:
 ```sh
 go generate ./...
 ```
+
+See [Contributing](CONTRIBUTING.md#release-workflow) for the release process.
 
 ## License
 
