@@ -50,14 +50,22 @@ func main() {
 
 	url := mustEnv("POWERADMIN_URL")
 	key := mustEnv("POWERADMIN_API_KEY")
+	user := mustEnv("POWERADMIN_USER")
+	password := mustEnv("POWERADMIN_PASSWORD")
 
 	opts := []poweradmin.Option{
 		poweradmin.WithBaseURL(url),
-		poweradmin.WithAPIKey(key),
 		poweradmin.WithRetry(3),
 	}
-	if os.Getenv("POWERADMIN_DEBUG") == "1" {
+
+	if key != "" {
+		opts = append(opts, poweradmin.WithAPIKey(key))
+	} else if user != "" && password != "" {
+		opts = append(opts, poweradmin.WithBasicAuth(user, password))
+	} else if os.Getenv("POWERADMIN_DEBUG") == "1" {
 		opts = append(opts, poweradmin.WithDebugWriter(os.Stderr))
+	} else {
+		log.Fatal("set POWERADMIN_API_KEY, or POWERADMIN_USER and POWERADMIN_PASSWORD")
 	}
 
 	client, err := poweradmin.NewClient(opts...)
