@@ -3,7 +3,9 @@
 // Configure via env:
 //
 //	POWERADMIN_URL       https://dns.example.com
-//	POWERADMIN_API_KEY   your-api-key
+//	POWERADMIN_API_KEY   your-api-key (takes precedence)
+//	POWERADMIN_USER      username for basic auth, used without an API key
+//	POWERADMIN_PASSWORD  password for basic auth
 //	POWERADMIN_DEBUG     set to 1 to print HTTP requests to stderr
 //
 // Commands:
@@ -48,24 +50,27 @@ func main() {
 		os.Exit(2)
 	}
 
-	url := mustEnv("POWERADMIN_URL")
-	key := mustEnv("POWERADMIN_API_KEY")
-	user := mustEnv("POWERADMIN_USER")
-	password := mustEnv("POWERADMIN_PASSWORD")
+	url := os.Getenv("POWERADMIN_URL")
+	key := os.Getenv("POWERADMIN_API_KEY")
+	user := os.Getenv("POWERADMIN_USER")
+	password := os.Getenv("POWERADMIN_PASSWORD")
 
 	opts := []poweradmin.Option{
 		poweradmin.WithBaseURL(url),
 		poweradmin.WithRetry(3),
 	}
 
-	if key != "" {
+	switch {
+	case key != "":
 		opts = append(opts, poweradmin.WithAPIKey(key))
-	} else if user != "" && password != "" {
+	case user != "" && password != "":
 		opts = append(opts, poweradmin.WithBasicAuth(user, password))
-	} else if os.Getenv("POWERADMIN_DEBUG") == "1" {
-		opts = append(opts, poweradmin.WithDebugWriter(os.Stderr))
-	} else {
+	default:
 		log.Fatal("set POWERADMIN_API_KEY, or POWERADMIN_USER and POWERADMIN_PASSWORD")
+	}
+
+	if os.Getenv("POWERADMIN_DEBUG") == "1" {
+		opts = append(opts, poweradmin.WithDebugWriter(os.Stderr))
 	}
 
 	client, err := poweradmin.NewClient(opts...)
@@ -174,7 +179,8 @@ DNSSEC and server status (Poweradmin 4.5+):
   rectify <zone-name>
   server-status [metric,...]                     (e.g. uptime,udp-queries)
 
-Env: POWERADMIN_URL, POWERADMIN_API_KEY  (POWERADMIN_DEBUG=1 for HTTP logs)`)
+Env: POWERADMIN_URL, and POWERADMIN_API_KEY or POWERADMIN_USER + POWERADMIN_PASSWORD
+	(POWERADMIN_DEBUG=1 for HTTP logs)`)
 }
 
 func mustEnv(name string) string {
