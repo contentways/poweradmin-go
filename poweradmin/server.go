@@ -7,7 +7,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/contentways/poweradmin-go/v4/poweradmin/schema"
+	"github.com/contentways/poweradmin-go/v5/poweradmin/schema"
 )
 
 // ServerStatus is the status of the PowerDNS server behind Poweradmin.

@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/contentways/poweradmin-go/v4/poweradmin/schema"
+	"github.com/contentways/poweradmin-go/v5/poweradmin/schema"
 )
 
 func TestZoneRoundtrip(t *testing.T) {
@@ -105,5 +105,29 @@ func TestTemplateConversions(t *testing.T) {
 	rec := ZoneTemplateRecordFromSchema(schema.ZoneTemplateRecord{ID: 7, Name: "[ZONE]", Type: "MX", Content: "mail.[ZONE]", TTL: 3600, Priority: 10})
 	if rec != (ZoneTemplateRecord{ID: 7, Name: "[ZONE]", Type: "MX", Content: "mail.[ZONE]", TTL: 3600, Priority: 10}) {
 		t.Errorf("zone template record = %+v", rec)
+	}
+}
+
+func TestConversionDefaults(t *testing.T) {
+	u := UserFromSchema(schema.User{})
+	if u.Groups != nil || u.Permissions != nil || u.PermTemplName != "" {
+		t.Fatalf("unexpected user defaults %#v", u)
+	}
+	u = UserFromSchema(schema.User{Groups: []schema.UserGroup{}, Permissions: []string{}, PermTemplName: new("reader")})
+	if u.Groups == nil || u.Permissions == nil || u.PermTemplName != "reader" {
+		t.Fatal("lost explicit user fields")
+	}
+	key := DNSSECKeyFromSchema(schema.DNSSECKey{})
+	if key.Algorithm != "" || key.DS == nil || DNSSECKeyFromSchema(schema.DNSSECKey{Algorithm: new("RSA")}).Algorithm != "RSA" {
+		t.Fatal("unexpected DNSSEC key conversion")
+	}
+	status := ServerStatusFromSchema(schema.ServerStatusResponse{})
+	if status.Metrics != nil || status.Slaves == nil {
+		t.Fatal("unexpected server status defaults")
+	}
+	if RRSetFromSchema(schema.RRSet{}).Records == nil ||
+		ZoneDNSSECFromSchema(schema.ZoneDNSSECResponse{}).DSRecords == nil ||
+		PermissionTemplateFromSchema(schema.PermissionTemplate{}).Permissions == nil {
+		t.Fatal("expected non-nil empty lists")
 	}
 }

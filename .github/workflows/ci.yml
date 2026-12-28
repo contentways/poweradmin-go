@@ -29,6 +29,14 @@ jobs:
       - uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6
         with:
           go-version: ${{ matrix.go-version }}
+          cache-dependency-path: tools/go.sum
+      - name: Verify generated SDK files from scratch
+        run: |
+          rm -f poweradmin/zz_*.go
+          go generate ./...
+          git status --short -- poweradmin
+          test -z "$(git status --porcelain -- poweradmin)"
+      - run: go test ./examples/...
       - run: go test -coverprofile=coverage.txt -v -race ./poweradmin/...
       - run: go tool cover -func=coverage.txt
       - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0

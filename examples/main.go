@@ -41,7 +41,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/contentways/poweradmin-go/v4/poweradmin"
+	"github.com/contentways/poweradmin-go/v5/poweradmin"
 )
 
 func main() {
@@ -181,14 +181,6 @@ DNSSEC and server status (Poweradmin 4.5+):
 
 Env: POWERADMIN_URL, and POWERADMIN_API_KEY or POWERADMIN_USER + POWERADMIN_PASSWORD
 	(POWERADMIN_DEBUG=1 for HTTP logs)`)
-}
-
-func mustEnv(name string) string {
-	v := os.Getenv(name)
-	if v == "" {
-		log.Fatalf("environment variable %s is required", name)
-	}
-	return v
 }
 
 func requireArgs(args []string, n int, usage string) {

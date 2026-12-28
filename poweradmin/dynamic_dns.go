@@ -6,7 +6,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/contentways/poweradmin-go/v4/poweradmin/schema"
+	"github.com/contentways/poweradmin-go/v5/poweradmin/schema"
 )
 
 // DynamicDNSUpdateOpts configures a dynamic DNS update.
