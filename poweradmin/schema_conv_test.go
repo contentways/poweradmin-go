@@ -131,3 +131,16 @@ func TestConversionDefaults(t *testing.T) {
 		t.Fatal("expected non-nil empty lists")
 	}
 }
+
+func TestUserFromSchemaCopiesPermissions(t *testing.T) {
+	in := schema.User{Permissions: []string{"zone_content_view_own", "zone_content_edit_own"}}
+	got := UserFromSchema(in)
+	if !reflect.DeepEqual(got.Permissions, in.Permissions) {
+		t.Fatalf("permissions = %v, want %v", got.Permissions, in.Permissions)
+	}
+
+	in.Permissions[0] = "changed"
+	if got.Permissions[0] != "zone_content_view_own" {
+		t.Fatal("converted user shares permissions with the input")
+	}
+}
