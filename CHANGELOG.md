@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## [v5.0.0](https://github.com/contentways/poweradmin-go/releases/tag/v5.0.0)
 
-- **Breaking** – Move to `/v5` and expose concrete resource clients.
-  Pass pointers such as `&client.Zone` to consumers of generated interfaces.
-- Generate schema converters and wrappers with pinned tools.
+### Features
+
+- **BREAKING**: expose concrete resource clients and generate schema conversions for v5
 
 ## [v4.2.1](https://github.com/contentways/poweradmin-go/releases/tag/v4.2.1)
 
