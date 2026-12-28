@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 // quickstart is a minimal CLI demonstrating the poweradmin-go SDK.
 //
 // Configure via env:

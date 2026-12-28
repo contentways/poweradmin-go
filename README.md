@@ -455,4 +455,6 @@ See [Contributing](CONTRIBUTING.md#release-workflow) for the release process.
 
 ## License
 
-[MIT](LICENSE.md) © contentways
+[Apache-2.0](LICENSE.md) © Contentways
+
+See [third-party notices](THIRD_PARTY_NOTICES.md) for prior contributions.

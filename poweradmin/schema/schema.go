@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Contentways
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: Apache-2.0
 
 // Package schema contains the raw JSON types that map 1:1 to the Poweradmin API.
 // These types are not meant to be used directly by consumers of the SDK.
