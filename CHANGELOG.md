@@ -1,5 +1,11 @@
 # Changelog
 
+## [v5.0.0](https://github.com/contentways/poweradmin-go/releases/tag/v5.0.0)
+
+### Features
+
+- **BREAKING**: expose concrete resource clients and generate schema conversions for v5
+
 ## Unreleased
 
 - **Breaking** – Move to `/v5` and expose concrete resource clients.
