@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"net/url"
 
-	"github.com/contentways/poweradmin-go/v4/poweradmin/schema"
+	"github.com/contentways/poweradmin-go/v5/poweradmin/schema"
 )
 
 // Group represents a Poweradmin user group.

@@ -3,17 +3,18 @@
 A Go client for the [Poweradmin](https://www.poweradmin.org/) DNS management
 API v2. Manage zones, records, DNSSEC keys, users and groups from Go.
 
-[Go reference](https://pkg.go.dev/github.com/contentways/poweradmin-go/v4/poweradmin) ·
+[Go reference](https://pkg.go.dev/github.com/contentways/poweradmin-go/v5/poweradmin) ·
 [Releases](https://github.com/contentways/poweradmin-go/releases) ·
 [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 ## Installation
 
-In a Go module, install the latest v4 SDK. Version 4.2.1 requires Go 1.26.3
-or newer.
+The v5 development branch requires Go 1.26.3 or later. To try it locally
+from a consuming module, replace the path below with your checkout.
 
 ```sh
-go get github.com/contentways/poweradmin-go/v4/poweradmin@latest
+go mod edit -replace github.com/contentways/poweradmin-go/v5=/path/to/poweradmin-go
+go get github.com/contentways/poweradmin-go/v5/poweradmin@v5.0.0
 ```
 
 ## Quickstart
@@ -35,7 +36,7 @@ import (
     "os"
     "time"
 
-    "github.com/contentways/poweradmin-go/v4/poweradmin"
+    "github.com/contentways/poweradmin-go/v5/poweradmin"
 )
 
 func main() {
@@ -75,6 +76,7 @@ example names and IDs with your own before running any write operation.
 
 | poweradmin-go | Import path                                   | Poweradmin | Go     |
 | ------------- | --------------------------------------------- | ---------- | ------ |
+| 5.x (dev)     | `github.com/contentways/poweradmin-go/v5/...` | 4.3.0+     | ≥ 1.26.3 |
 | 4.x           | `github.com/contentways/poweradmin-go/v4/...` | 4.3.0+     | ≥ 1.26.3 for v4.2.1 |
 | 3.x           | `github.com/contentways/poweradmin-go/v3/...` | 4.3.0+     | ≥ 1.26 |
 
@@ -83,10 +85,31 @@ See [Resources](#resources) for endpoint availability and
 An older server may return HTTP 404 for an unavailable endpoint or ignore
 an unsupported request field.
 
-Both SDK versions require Poweradmin 4.3.0 or later because they expect
+All listed SDK versions require Poweradmin 4.3.0 or later because they expect
 named response fields such as `data.zones`, `data.records` and `data.rrset`.
 
-### Upgrading from v3
+### Upgrading from v4 to v5
+
+Change imports to `github.com/contentways/poweradmin-go/v5/poweradmin`.
+Resource fields on `Client` now hold concrete values. Calls like
+`client.Zone.GetByID(ctx, id)` still work. If you assigned a fake directly
+to `client.Zone`, inject it into the consuming service instead.
+
+```go
+type Service struct {
+    Zones poweradmin.IZoneClient
+}
+
+func NewService(client *poweradmin.Client) Service {
+    return Service{Zones: &client.Zone}
+}
+```
+
+Tests can use `Service{Zones: fake}`. For smaller fakes, define a local
+interface with just the methods you call. Generated schema conversions
+can copy maps, slices and pointers. Avoid relying on shared mutable data.
+
+### Upgrading from v3 to v4
 
 Breaking changes:
 
@@ -422,7 +445,7 @@ go vet ./...
 go test -race -cover ./poweradmin/...
 ```
 
-Regenerate the interface stubs after changing a service:
+Regenerate client interfaces and schema conversions after changing a resource.
 
 ```sh
 go generate ./...

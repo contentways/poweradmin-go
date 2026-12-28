@@ -6,7 +6,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/contentways/poweradmin-go/v4/poweradmin/schema"
+	"github.com/contentways/poweradmin-go/v5/poweradmin/schema"
 )
 
 // DNSSECKeyType is the role of a DNSSEC key.

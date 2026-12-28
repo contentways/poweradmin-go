@@ -3,4 +3,4 @@
 package poweradmin
 
 // Version is the current version of the poweradmin-go SDK.
-const Version = "4.2.1" // x-releaser-pleaser-version
+const Version = "5.0.0-dev" // x-releaser-pleaser-version

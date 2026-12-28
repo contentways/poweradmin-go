@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/contentways/poweradmin-go/v4/poweradmin/schema"
+	"github.com/contentways/poweradmin-go/v5/poweradmin/schema"
 )
 
 // APIError represents an error returned by the Poweradmin API.

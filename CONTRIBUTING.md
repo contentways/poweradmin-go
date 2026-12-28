@@ -45,7 +45,7 @@ poweradmin-go/
 ├── poweradmin/         # SDK package (domain types, resource clients)
 │   ├── schema/         # Raw JSON types — 1:1 API mapping, never use directly
 │   ├── zz_*.go         # Generated files — do not edit manually
-│   ├── schema_conv.go  # hand-written schema ↔ domain conversions
+│   ├── schema_gen.go   # Schema conversion rules
 │   └── generate.sh     # Runs all code generators
 └── tools/
     └── go.mod          # Isolated module for code generation tools
@@ -64,9 +64,14 @@ Several files are generated automatically and must not be edited by hand — the
 After changing any resource client or schema type, regenerate:
 
 ```bash
-cd poweradmin
 go generate ./...
 ```
+
+Run generation from the repository root. The tools are pinned in
+`tools/go.mod`. After ifacemaker, gowrap emits the public functions before
+goverter checks the package. The `goverter` build tag selects the placeholder
+in `schema_bootstrap.go` during generation. Normal builds use the generated
+implementation. Commit the generated files with their sources.
 
 The `pre-commit` hook runs `go generate` automatically before every commit.
 

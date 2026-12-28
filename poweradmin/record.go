@@ -6,7 +6,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/contentways/poweradmin-go/v4/poweradmin/schema"
+	"github.com/contentways/poweradmin-go/v5/poweradmin/schema"
 )
 
 // Record represents a DNS record in Poweradmin.
@@ -116,7 +116,7 @@ type RecordListOpts struct {
 // List returns one page of [Record]s for the given zone.
 // Use [RecordListOpts] with Type set to filter by record type.
 func (r *RecordClient) List(ctx context.Context, zoneID int, opts RecordListOpts) ([]*Record, *Response, error) {
-	v := opts.ListOpts.values()
+	v := opts.values()
 	if opts.Type != "" {
 		v.Set("type", opts.Type)
 	}

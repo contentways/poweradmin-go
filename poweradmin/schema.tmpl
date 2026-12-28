@@ -1,0 +1,10 @@
+import "github.com/contentways/poweradmin-go/v5/poweradmin/schema"
+
+var _ converter = (*schemaConverter)(nil)
+
+{{range .Interface.Methods}}
+{{if ne .Name "UserGroupsFromSchema"}}// {{.Name}} converts {{(index .Params 0).Type}} to {{(index .Results 0).Type}}.
+{{end}}func {{if eq .Name "UserGroupsFromSchema"}}userGroupsFromSchema{{else}}{{.Name}}{{end}}({{.Params}}) {{(index .Results 0).Type}} {
+    return (&schemaConverter{}).{{.Call}}
+}
+{{end}}

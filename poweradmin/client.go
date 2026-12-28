@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/contentways/poweradmin-go/v4/poweradmin/schema"
+	"github.com/contentways/poweradmin-go/v5/poweradmin/schema"
 )
 
 const (
@@ -36,17 +36,17 @@ type Client struct {
 	debugWriter io.Writer
 
 	// Per-resource clients
-	Zone               IZoneClient
-	DNSSEC             IDNSSECClient
-	ZoneTemplate       IZoneTemplateClient
-	Record             IRecordClient
-	RRSet              IRRSetClient
-	User               IUserClient
-	Group              IGroupClient
-	Permission         IPermissionClient
-	PermissionTemplate IPermissionTemplateClient
-	Server             IServerClient
-	DynamicDNS         IDynamicDNSClient
+	Zone               ZoneClient
+	DNSSEC             DNSSECClient
+	ZoneTemplate       ZoneTemplateClient
+	Record             RecordClient
+	RRSet              RRSetClient
+	User               UserClient
+	Group              GroupClient
+	Permission         PermissionClient
+	PermissionTemplate PermissionTemplateClient
+	Server             ServerClient
+	DynamicDNS         DynamicDNSClient
 }
 
 // NewClient creates a new Poweradmin API client.
@@ -73,17 +73,17 @@ func NewClient(opts ...Option) (*Client, error) {
 		return nil, fmt.Errorf("poweradmin: authentication is required (use WithAPIKey or WithBasicAuth)")
 	}
 
-	c.Zone = &ZoneClient{client: c}
-	c.ZoneTemplate = &ZoneTemplateClient{client: c}
-	c.Record = &RecordClient{client: c}
-	c.RRSet = &RRSetClient{client: c}
-	c.User = &UserClient{client: c}
-	c.Group = &GroupClient{client: c}
-	c.Permission = &PermissionClient{client: c}
-	c.PermissionTemplate = &PermissionTemplateClient{client: c}
-	c.DNSSEC = &DNSSECClient{client: c}
-	c.Server = &ServerClient{client: c}
-	c.DynamicDNS = &DynamicDNSClient{client: c}
+	c.Zone = ZoneClient{client: c}
+	c.ZoneTemplate = ZoneTemplateClient{client: c}
+	c.Record = RecordClient{client: c}
+	c.RRSet = RRSetClient{client: c}
+	c.User = UserClient{client: c}
+	c.Group = GroupClient{client: c}
+	c.Permission = PermissionClient{client: c}
+	c.PermissionTemplate = PermissionTemplateClient{client: c}
+	c.DNSSEC = DNSSECClient{client: c}
+	c.Server = ServerClient{client: c}
+	c.DynamicDNS = DynamicDNSClient{client: c}
 
 	return c, nil
 }
