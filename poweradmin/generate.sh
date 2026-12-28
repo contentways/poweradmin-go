@@ -1,6 +1,6 @@
 #!/bin/sh
 # Copyright (c) 2026 contentways
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: Apache-2.0
 set -eu
 
 # Use the separate tools module without adding generator dependencies to the SDK.
