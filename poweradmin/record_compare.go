@@ -5,6 +5,7 @@ package poweradmin
 import (
 	"math"
 	"net/netip"
+	"strconv"
 	"strings"
 )
 
@@ -48,4 +49,12 @@ func ownerName(name, zone string) string {
 		return name
 	}
 	return name + "." + zone
+}
+
+// Poweradmin normalizes all-digit SQL IDs. Other IDs are opaque.
+func normalizedRecordID(id string) string {
+	if n, err := strconv.ParseUint(id, 10, 64); err == nil {
+		return strconv.FormatUint(n, 10)
+	}
+	return id
 }

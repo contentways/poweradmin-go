@@ -309,6 +309,59 @@ Eligibility can be unknown. Even a positive result cannot guarantee access
 to a particular zone or a healthy backend. `FeatureRRSets` alone does not
 indicate support for RRSet previews.
 
+## Conditional record and RRSet writes
+
+On servers with [RRSet version support](https://github.com/poweradmin/poweradmin/pull/2076),
+each record shares a quoted ETag with its entire RRSet. Save the tag from
+the read you based your edit on.
+
+```go
+rec, resp, err := client.Record.GetByID(ctx, zoneID, recordID)
+if err != nil {
+    return err
+}
+tag := resp.RRSetETag()
+if tag == "" {
+    return poweradmin.ErrIfMatchUnsupported
+}
+ttl := rec.TTL + 60
+_, _, err = client.Record.IfMatch(tag).Update(ctx, zoneID, recordID,
+    poweradmin.RecordUpdateOpts{TTL: &ttl})
+if poweradmin.IsPreconditionFailed(err) {
+    // Read the latest state and reconcile the edit before trying again.
+    log.Print("The RRSet changed")
+}
+return err
+```
+
+Use `Record.IfMatch(tag)` with Create, CreateWithResult, CreateWithComment,
+Update, UpdateWithComment or Delete. Use `RRSet.IfMatch(tag)` with Upsert or
+Delete. Pass multiple quoted tags as separate arguments to accept any one,
+or `"*"` alone to require existence. Use `@` for the zone apex. Conditional
+creation adds a member to an existing set. Ordinary writes, bulk requests
+and dry runs are unchanged.
+
+Each conditional call requires read access and performs a GET first.
+For dotted owner names, including rename targets, the SDK also reads the
+zone to distinguish relative names from fully qualified names. Use ASCII
+or Punycode names. Numeric record IDs may have leading zeros. Other IDs
+are compared exactly.
+If that lookup fails, the SDK returns the lookup error (including HTTP 404).
+Missing or unrecognized versions stop the write with `ErrIfMatchUnsupported`.
+A local mismatch returns `ErrPreconditionFailed` and the GET response.
+The SDK also sends If-Match on the write. `IsPreconditionFailed` recognizes
+both a local mismatch and an HTTP 412 from an intervening change.
+
+If the server returns an unexpected success status, incomplete resource
+or ambiguous success envelope, the SDK returns `ErrIfMatchUnconfirmed`.
+Read back the current state before retrying. A confirmed write can lack
+a new ETag. Fetch a fresh version before the next conditional operation.
+
+Every replica must enforce If-Match and proxies must preserve the headers.
+The server checks DNS state before writing, so a concurrent change after
+that check can still be lost. Comments, row IDs and companion PTR changes
+are outside the version. Renames check only the original RRSet.
+
 ## Previewing an RRSet replacement
 
 `RRSet.DryRun` previews the same full set you would pass to `RRSet.Upsert`.
@@ -945,7 +998,7 @@ exponential backoff and jitter. `n` is the total number of attempts including
 the first one; values below 2 disable retrying.
 
 The SDK disables retries and redirects for DNSSEC key imports, bulk and
-RRSet dry runs, change request mutations, API key management, NOTIFY and
+RRSet dry runs, conditional writes, change request mutations, API key management, NOTIFY and
 Retrieve. This also applies to HTTP 429.
 Other requests retry HTTP 429. Network errors and 5xx responses are
 only retried for idempotent methods (GET, PUT, DELETE): a POST or PATCH that
