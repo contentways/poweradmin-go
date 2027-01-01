@@ -142,29 +142,13 @@ func (p *PermissionClient) AllWithOptions(ctx context.Context, opts ListOptions)
 
 // ListWithOptions returns one page of filtered and sorted [Record] values.
 func (r *RecordClient) ListWithOptions(ctx context.Context, zoneID int, opts RecordListOptions) ([]*Record, *Response, error) {
-	v := recordQuery(opts.ListOptions, opts.Type, opts.Name, opts.Content, opts.Comment)
-	path := appendQuery(fmt.Sprintf("zones/%d/records", zoneID), v)
-	// Decode the comment for validation without changing the public v5 schema.
-	var result struct {
-		Records []struct {
-			schema.Record
-			Comment string `json:"comment"`
-		} `json:"records"`
-	}
-	resp, err := r.client.get(ctx, path, &result)
+	items, resp, err := r.ListWithComments(ctx, zoneID, opts)
 	if err != nil {
 		return nil, resp, err
 	}
-	records := make([]*Record, len(result.Records))
-	for i, s := range result.Records {
-		if err := checkRecordFilters(opts.Type, opts.Name, opts.Content, s.Type, s.Name, s.Content); err != nil {
-			return nil, resp, err
-		}
-		if !matchesSubstring(s.Comment, opts.Comment) {
-			return nil, resp, fmt.Errorf("%w: comment", ErrFilterMismatch)
-		}
-		rec := RecordFromSchema(s.Record)
-		records[i] = &rec
+	records := make([]*Record, len(items))
+	for i, item := range items {
+		records[i] = &item.Record
 	}
 	return records, resp, nil
 }

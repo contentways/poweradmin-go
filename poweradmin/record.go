@@ -98,13 +98,11 @@ type RecordClient struct {
 
 // GetByID returns a single [Record] by zone and record ID.
 func (r *RecordClient) GetByID(ctx context.Context, zoneID int, recordID string) (*Record, *Response, error) {
-	var result schema.RecordResponse
-	resp, err := r.client.get(ctx, fmt.Sprintf("zones/%d/records/%s", zoneID, recordID), &result)
+	rec, resp, err := r.GetByIDWithComment(ctx, zoneID, recordID)
 	if err != nil {
 		return nil, resp, err
 	}
-	rec := RecordFromSchema(result.Record)
-	return &rec, resp, nil
+	return &rec.Record, resp, nil
 }
 
 // RecordListOpts adds a record-type filter on top of the standard pagination options.
@@ -136,42 +134,20 @@ func (r *RecordClient) Create(ctx context.Context, zoneID int, opts RecordCreate
 // CreateWithResult creates a new [Record] like [RecordClient.Create] and
 // returns the stored record, including [Record.PTRCreated].
 func (r *RecordClient) CreateWithResult(ctx context.Context, zoneID int, opts RecordCreateOpts) (*Record, *Response, error) {
-	req := schema.RecordCreateRequest{
-		Name:      opts.Name,
-		Type:      opts.Type,
-		Content:   opts.Content,
-		TTL:       opts.TTL,
-		Priority:  opts.Priority,
-		Disabled:  opts.Disabled,
-		CreatePTR: opts.CreatePTR,
-	}
-	var result schema.RecordResponse
-	resp, err := r.client.post(ctx, fmt.Sprintf("zones/%d/records", zoneID), req, &result)
+	rec, resp, err := r.CreateWithComment(ctx, zoneID, opts, "")
 	if err != nil {
 		return nil, resp, err
 	}
-	rec := RecordFromSchema(result.Record)
-	return &rec, resp, nil
+	return &rec.Record, resp, nil
 }
 
 // Update updates an existing [Record] and returns the updated state.
 func (r *RecordClient) Update(ctx context.Context, zoneID int, recordID string, opts RecordUpdateOpts) (*Record, *Response, error) {
-	req := schema.RecordUpdateRequest{
-		Name:      opts.Name,
-		Type:      opts.Type,
-		Content:   opts.Content,
-		TTL:       opts.TTL,
-		Priority:  opts.Priority,
-		Disabled:  opts.Disabled,
-		UpdatePTR: opts.UpdatePTR,
-	}
-	var result schema.RecordResponse
-	resp, err := r.client.put(ctx, fmt.Sprintf("zones/%d/records/%s", zoneID, recordID), req, &result)
+	rec, resp, err := r.UpdateWithComment(ctx, zoneID, recordID, opts, nil)
 	if err != nil {
 		return nil, resp, err
 	}
-	rec := RecordFromSchema(result.Record)
-	return &rec, resp, nil
+	return &rec.Record, resp, nil
 }
 
 // Delete deletes the [Record] with the given ID.
@@ -188,21 +164,28 @@ func (r *RecordClient) Bulk(ctx context.Context, zoneID int, ops []BulkRecordOpe
 func (r *RecordClient) BulkWithOpts(ctx context.Context, zoneID int, ops []BulkRecordOperation, opts BulkRecordsOpts) (*BulkRecordsResult, *Response, error) {
 	schemaOps := make([]schema.BulkRecordOperation, len(ops))
 	for i, op := range ops {
-		schemaOps[i] = schema.BulkRecordOperation{
-			Action:      op.Action,
-			ID:          op.RecordID,
-			SetTTL:      op.SetTTL,
-			SetPriority: op.SetPriority,
-			SetDisabled: op.SetDisabled,
-			Name:        op.Name,
-			Type:        op.Type,
-			Content:     op.Content,
-			TTL:         op.TTL,
-			Priority:    op.Priority,
-			Disabled:    op.Disabled,
-		}
+		schemaOps[i] = op.toSchema()
 	}
-	req := schema.BulkRecordsRequest{Operations: schemaOps, Comment: opts.Comment}
+	return r.bulk(ctx, zoneID, schema.BulkRecordsRequest{Operations: schemaOps, Comment: opts.Comment})
+}
+
+func (op BulkRecordOperation) toSchema() schema.BulkRecordOperation {
+	return schema.BulkRecordOperation{
+		Action:      op.Action,
+		ID:          op.RecordID,
+		SetTTL:      op.SetTTL,
+		SetPriority: op.SetPriority,
+		SetDisabled: op.SetDisabled,
+		Name:        op.Name,
+		Type:        op.Type,
+		Content:     op.Content,
+		TTL:         op.TTL,
+		Priority:    op.Priority,
+		Disabled:    op.Disabled,
+	}
+}
+
+func (r *RecordClient) bulk(ctx context.Context, zoneID int, req any) (*BulkRecordsResult, *Response, error) {
 	var result schema.BulkRecordsResponse
 	resp, err := r.client.post(ctx, fmt.Sprintf("zones/%d/records/bulk", zoneID), req, &result)
 	if err != nil {

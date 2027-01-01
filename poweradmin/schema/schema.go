@@ -245,13 +245,29 @@ type BulkRecordOperation struct {
 
 // MarshalJSON distinguishes explicit zero values from omitted update fields.
 func (op BulkRecordOperation) MarshalJSON() ([]byte, error) {
+	return op.marshalJSON(nil)
+}
+
+// BulkRecordOperationWithComment adds a stored record comment to a create or update.
+type BulkRecordOperationWithComment struct {
+	BulkRecordOperation
+	Comment *string `json:"comment,omitempty"`
+}
+
+// MarshalJSON preserves both explicit zero values and an explicit empty comment.
+func (op BulkRecordOperationWithComment) MarshalJSON() ([]byte, error) {
+	return op.marshalJSON(op.Comment)
+}
+
+func (op BulkRecordOperation) marshalJSON(comment *string) ([]byte, error) {
 	type fields BulkRecordOperation
 	wire := struct {
 		fields
-		TTL      *int  `json:"ttl,omitempty"`
-		Priority *int  `json:"priority,omitempty"`
-		Disabled *bool `json:"disabled,omitempty"`
-	}{fields: fields(op)}
+		TTL      *int    `json:"ttl,omitempty"`
+		Priority *int    `json:"priority,omitempty"`
+		Disabled *bool   `json:"disabled,omitempty"`
+		Comment  *string `json:"comment,omitempty"`
+	}{fields: fields(op), Comment: comment}
 	if op.SetTTL || op.TTL != 0 {
 		wire.TTL = &op.TTL
 	}
