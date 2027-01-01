@@ -24,7 +24,7 @@ Thank you for considering contributing to **poweradmin-go** — a Go SDK for the
 
 ### Prerequisites
 
-- Go 1.24+
+- Go 1.26.3+
 - [pre-commit](https://pre-commit.com/) (`pip install pre-commit` or `dnf install pre-commit`)
 - [golangci-lint](https://golangci-lint.run/) v2.12+
 
@@ -38,10 +38,29 @@ cd tools && go mod tidy && cd ..
 pre-commit install
 ```
 
+## Testing unreleased changes
+
+To try your checkout in another Go module, run these commands from that
+module and substitute the absolute path to this repository.
+
+```sh
+go mod edit -replace github.com/contentways/poweradmin-go/v5=/path/to/poweradmin-go
+go get github.com/contentways/poweradmin-go/v5/poweradmin@v5.0.0
+```
+
+After testing, remove the local replacement before committing your
+application's module files.
+
+```sh
+go mod edit -dropreplace github.com/contentways/poweradmin-go/v5
+go mod tidy
+```
+
 ## Project Structure
 
 ```
 poweradmin-go/
+├── docs/               # SDK guides and upgrade paths
 ├── poweradmin/         # SDK package (domain types, resource clients)
 │   ├── schema/         # Raw JSON types — 1:1 API mapping, never use directly
 │   ├── zz_*.go         # Generated files — do not edit manually
@@ -106,17 +125,38 @@ Allowed types: `feat`, `fix`, `chore`, `docs`, `test`, `refactor`.
 - Add or update tests for any non-trivial logic.
 - Generated `zz_*` files must be up to date — run `go generate ./...` before committing.
 
+## Running tests
+
+From the repository root, run the checks below. The
+[pre-commit configuration](.pre-commit-config.yaml) also covers formatting,
+module dependencies, generated files and linting.
+
+```sh
+go vet ./...
+go test -race -cover ./poweradmin/...
+```
+
 ## Running the Linter
 
 ```bash
 golangci-lint run ./...
 ```
 
-The linter config is in `.golangci.yaml`. Please do not disable linter rules without discussion.
+The [pre-commit hooks](.pre-commit-config.yaml) pin the linter version.
+Please discuss changes to lint rules before disabling checks.
 
 ## License
 
 By contributing, you agree that your contributions will be licensed under the same license as this project.
+
+## Maintaining the guides
+
+Link new topics from the [documentation index](docs/README.md) and add a
+row to the [compatibility matrix](docs/compatibility.md#feature-availability).
+Mark features on `main` as **Unreleased** until a published SDK tag includes
+them. When updating the labels, verify the examples against that tag and
+keep the Poweradmin requirements separate. Document breaking changes in
+the [upgrade guides](docs/upgrading/README.md).
 
 ## Release workflow
 
