@@ -115,14 +115,8 @@ func (d *DNSSECClient) ImportKey(ctx context.Context, zoneID int, opts DNSSECKey
 		return nil, nil, err
 	}
 
-	// HTTP 307/308 can replay the request body at another URL. Restrict only
-	// this call, without mutating the shared client or the caller's transport.
-	c := *d.client
-	hc := *c.httpClient
-	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	c.httpClient = &hc
+	c := d.client.withoutReplay()
 	c.debugWriter = nil
-	c.retry = nil // Never replay private material, even on HTTP 429.
 
 	req := struct {
 		Type       DNSSECKeyType `json:"type"`

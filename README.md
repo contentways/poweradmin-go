@@ -248,6 +248,17 @@ Endpoint paths below are relative to `/api`.
 | `client.DNSSEC`               | `/v2/zones/{id}/dnssec/...` (4.5+) |
 | `client.Server`               | `/v2/server/status` (4.5+)        |
 | `client.DynamicDNS`           | `/v2/dynamic-dns` (4.5+)          |
+| `client.Audit`                | `/v2/audit/changes`                |
+| `client.Zone.Notify`          | `/v2/zones/{id}/notify`            |
+| `client.Zone.Retrieve`        | `/v2/zones/{id}/retrieve`          |
+| `client.APIKey`               | `/v2/api-keys`                     |
+
+The last four entries require server support for
+[change history](https://github.com/poweradmin/poweradmin/pull/2093),
+[zone transfers](https://github.com/poweradmin/poweradmin/pull/2094) or
+[key management](https://github.com/poweradmin/poweradmin/pull/2091).
+Servers without these endpoints can return HTTP 404. The SDK makes no
+requests to these endpoints unless you call the corresponding methods.
 
 ### Looking up records
 
@@ -271,6 +282,96 @@ for _, record := range records {
 For a complete set of values at a given name and type, use
 `client.RRSet.Get(ctx, zone.ID, "www", "A")`. An RRSet upsert replaces the
 set, so include all values you want to keep.
+
+## Audit log
+
+Administrators can query record and zone changes with `Audit.List` for one
+page or `Audit.All` for every matching page. A zone-restricted key cannot
+read this global log, even when the query specifies a zone.
+
+```go
+changes, _, err := client.Audit.List(ctx, poweradmin.AuditListOptions{
+    ListOptions: poweradmin.ListOptions{PerPage: 25},
+    Source:      poweradmin.AuditSourceAPI,
+    ZoneID:      zoneID,
+    APIKeyID:    keyID,
+})
+if err != nil {
+    log.Fatal(err)
+}
+for _, change := range changes {
+    fmt.Println(change.ID, change.Timestamp, change.Action)
+}
+```
+
+You can also filter by `User` and `Action`. The server allows up to 100
+entries per page. Use `AuditSourceUnknown` to select historical entries
+whose `Source` is nil. A revoked key's ID remains useful for audit queries.
+`BeforeState` and `AfterState` contain raw JSON and may include sensitive
+DNS data. Avoid logging whole entries. Both methods reject incomplete entries
+and duplicate IDs. `All` also checks for changes in the total across pages.
+Offset pagination cannot guarantee a consistent snapshot during writes.
+
+## Zone transfers
+
+`client.Zone.Notify(ctx, primaryID)` asks PowerDNS to notify secondaries
+of a primary or producer zone. `client.Zone.Retrieve(ctx, secondaryID)`
+asks a secondary to retrieve its zone from a configured primary. Both
+return `(*poweradmin.Response, error)`. HTTP 202 confirms that PowerDNS
+accepted the request. Completion is asynchronous. If the response is
+ambiguous or identifies a different zone, the SDK returns an error.
+Check the server before retrying because the request may already be queued.
+
+The caller needs zone visibility, permission to edit zone settings and
+the update operation when using a key. HTTP 409 indicates an incompatible
+zone type or missing primary. HTTP 501 indicates that the PowerDNS API is
+unavailable in the server configuration. The existing `IZoneClient`
+interface stays unchanged.
+
+## API key management
+
+Use an HTTPS base URL for all `client.APIKey` methods. `List(ctx)` returns
+all manageable keys in one response. `GetByID(ctx, keyID)` returns metadata.
+Only `Create` returns the secret. Pass it directly to secure storage.
+
+```go
+expiry := time.Now().Add(24 * time.Hour)
+issued, _, err := client.APIKey.Create(ctx, poweradmin.APIKeyCreateOpts{
+    Name:              "zone-reader",
+    ZoneIDs:           []int{zoneID},
+    AllowedOperations: []string{"view"},
+    ReadOnly:          new(true),
+    ExpiresAt:         &expiry,
+})
+if err != nil {
+    log.Fatal(err)
+}
+// Supply your own secret store. Never print the revealed credential.
+if err := storeSecret(issued.ID, issued.SecretKey.Reveal()); err != nil {
+    log.Fatalf("Check key %d before retrying provisioning", issued.ID)
+}
+```
+
+Omitted restrictions inherit the calling key's limits on creation and stay
+unchanged on update. Empty slices are rejected because Poweradmin interprets
+them as unrestricted. Use `AllZones`, `AllOperations`, `NoExpiry` and
+`NoPermissionTemplate` for explicit requests. The server enforces the
+permission ceiling. Set `PermissionTemplateID` to use an `api_key` template.
+
+`Update(ctx, keyID, poweradmin.APIKeyUpdateOpts{Disabled: new(true)})`
+disables a key. Poweradmin rejects re-enabling a disabled key and widening
+its scope. `Revoke(ctx, keyID)` permanently deletes it. After an uncertain
+create, check `List` before retrying and revoke any unusable key.
+
+`Create` and `Update` verify explicitly requested settings against the
+returned metadata. A mismatch returns an `*poweradmin.APIKeyMismatchError`
+and no credential. Use its `ID` to inspect the key before deciding whether
+to revoke it. The SDK never retries or rolls back these operations.
+
+The SDK redacts the one-time secret in formatted output and omits it from
+JSON. Lifecycle responses expose only HTTP status. API errors retain their
+status without server-provided messages or data. The SDK suppresses debug
+output for these calls. Protect logs from custom transports and proxies.
 
 ## Zone creation results
 
@@ -734,7 +835,8 @@ when constructing errors in tests.
 exponential backoff and jitter. `n` is the total number of attempts including
 the first one; values below 2 disable retrying.
 
-The SDK never retries DNSSEC key imports or bulk dry runs, even on HTTP 429.
+The SDK disables retries and redirects for DNSSEC key imports, bulk dry runs,
+API key management, NOTIFY and Retrieve. This also applies to HTTP 429.
 Other requests retry HTTP 429. Network errors and 5xx responses are
 only retried for idempotent methods (GET, PUT, DELETE): a POST or PATCH that
 failed with a 502 may already have been applied by the server, and replaying

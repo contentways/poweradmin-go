@@ -10,12 +10,12 @@ import (
 )
 
 // PermissionTemplate represents a named bundle of permissions that can be
-// assigned to a user or group.
+// assigned to a user, group or API key on servers that support key templates.
 type PermissionTemplate struct {
 	ID           int
 	Name         string
 	Descr        string
-	TemplateType string // "user" or "group"
+	TemplateType string // "user", "group" or "api_key"
 	Permissions  []Permission
 }
 
@@ -23,7 +23,7 @@ type PermissionTemplate struct {
 type PermissionTemplateOpts struct {
 	Name         string
 	Descr        string
-	TemplateType string // "user" (default) or "group"
+	TemplateType string // "user" (default), "group" or "api_key"
 	Permissions  []int  // permission IDs to assign
 }
 

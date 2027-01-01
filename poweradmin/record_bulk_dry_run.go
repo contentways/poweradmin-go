@@ -3,7 +3,6 @@
 package poweradmin
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,7 +10,6 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/contentways/poweradmin-go/v5/poweradmin/schema"
 )
@@ -49,18 +47,11 @@ func (r *RecordClient) previewBulk(ctx context.Context, zoneID int, ops []schema
 		return nil, errors.New("poweradmin: bulk dry run requires at least one operation")
 	}
 
-	// A redirect or a retry can send the batch to an unchecked server.
-	// Keep the caller's transport and the shared client's policy intact.
-	c := *r.client
-	hc := *c.httpClient
-	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	c.httpClient = &hc
-	c.retry = nil
-
+	c := r.client.withoutReplay()
 	path := fmt.Sprintf("zones/%d/records/bulk", zoneID)
 	probe := schema.BulkRecordOperationWithOptions{BulkRecordOperation: schema.BulkRecordOperation{Action: ops[0].Action}}
 	req := bulkRequest{Operations: []schema.BulkRecordOperationWithOptions{probe}, Comment: opts.Comment, DryRun: true}
-	resp, body, err := postDryRun(ctx, &c, path, req)
+	resp, body, err := postDryRun(ctx, c, path, req)
 	if err != nil {
 		return resp, fmt.Errorf("poweradmin: bulk dry run check: %w", err)
 	}
@@ -76,7 +67,7 @@ func (r *RecordClient) previewBulk(ctx context.Context, zoneID int, ops []schema
 	}
 
 	req.Operations = ops
-	resp, body, err = postDryRun(ctx, &c, path, req)
+	resp, body, err = postDryRun(ctx, c, path, req)
 	if err != nil {
 		return resp, fmt.Errorf("%w: %w", ErrBulkDryRunUnconfirmed, err)
 	}
@@ -115,9 +106,9 @@ func decodeDryRun(body []byte, success bool, data *bulkReportData) bool {
 		Data    json.RawMessage `json:"data"`
 		Error   json.RawMessage `json:"error"`
 	}
-	return decodeDryRunObject(body, &env) && env.Success != nil && *env.Success == success &&
+	return decodeUniqueObject(body, &env) && env.Success != nil && *env.Success == success &&
 		(!success || len(env.Error) == 0 || string(env.Error) == "null") &&
-		decodeDryRunObject(env.Data, data) && data.isDryRun()
+		decodeUniqueObject(env.Data, data) && data.isDryRun()
 }
 
 // A structured client rejection can precede batch processing. Missing
@@ -130,37 +121,8 @@ func rejectedBeforeBulk(status int, body []byte) bool {
 			Data    json.RawMessage `json:"data"`
 			Message string          `json:"message"`
 		}
-		return decodeDryRunObject(body, &env) && env.Success != nil && !*env.Success &&
+		return decodeUniqueObject(body, &env) && env.Success != nil && !*env.Success &&
 			strings.TrimSpace(env.Message) != "" && string(env.Data) == "null"
 	}
 	return false
-}
-
-// encoding/json normally accepts duplicate keys and case-insensitive
-// aliases. Require unambiguous lowercase ASCII keys in the envelope and report.
-func decodeDryRunObject(raw []byte, dst any) bool {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
-		return false
-	}
-	seen := make(map[string]bool)
-	for dec.More() {
-		tok, err := dec.Token()
-		key, ok := tok.(string)
-		if err != nil || !ok || seen[key] {
-			return false
-		}
-		for _, ch := range key {
-			if ch > 127 || (ch >= 'A' && ch <= 'Z') {
-				return false
-			}
-		}
-		seen[key] = true
-		var value json.RawMessage
-		if dec.Decode(&value) != nil {
-			return false
-		}
-	}
-	// Unmarshal also checks the closing delimiter and rejects trailing data.
-	return utf8.Valid(raw) && json.Unmarshal(raw, dst) == nil
 }

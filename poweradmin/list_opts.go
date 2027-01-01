@@ -100,7 +100,7 @@ type ZoneTemplateRecordListOptions struct {
 	Content string
 }
 
-// PermissionTemplateListOptions optionally limits templates to "user" or "group".
+// PermissionTemplateListOptions optionally limits templates to "user", "group" or "api_key".
 type PermissionTemplateListOptions struct {
 	ListOptions
 	Type string
