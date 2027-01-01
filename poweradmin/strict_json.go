@@ -44,13 +44,16 @@ type strictResult struct{ dst any }
 // checkedResult also requires an unambiguous failure envelope on HTTP errors.
 type checkedResult strictResult
 
-func validEnvelope(body []byte) bool {
+func validEnvelope(body []byte, rejectPreview bool) bool {
 	var fields map[string]json.RawMessage
 	if !decodeUniqueObject(body, &fields) {
 		return false
 	}
 	if string(fields["success"]) != "true" {
 		return true // Preserve API errors for the regular error decoder.
+	}
+	if rejectPreview && (fields["dry_run"] != nil || fields["changes"] != nil) {
+		return false
 	}
 	if e := fields["error"]; e != nil && string(e) != "null" {
 		return false

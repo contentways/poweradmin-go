@@ -15,8 +15,10 @@ import (
 // Decode nested resources separately so duplicate fields and JSON null
 // cannot silently turn into usable zero values.
 type matchData struct {
-	Record json.RawMessage `json:"record"`
-	RRSet  json.RawMessage `json:"rrset"`
+	Record  json.RawMessage `json:"record"`
+	RRSet   json.RawMessage `json:"rrset"`
+	DryRun  json.RawMessage `json:"dry_run"`
+	Changes json.RawMessage `json:"changes"`
 }
 
 func requiredObject(raw json.RawMessage, dst any, keys ...string) bool {
@@ -43,16 +45,22 @@ func (d matchData) record(zoneID int) *RecordWithComment {
 }
 
 func (d matchData) validSet(name, typ string) bool {
+	set := d.decodeSet()
+	return set != nil && strings.EqualFold(set.Name, name) && strings.EqualFold(set.Type, typ)
+}
+
+func (d matchData) decodeSet() *RRSet {
 	var set struct {
 		Name    string            `json:"name"`
 		Type    string            `json:"type"`
 		TTL     int               `json:"ttl"`
 		Records []json.RawMessage `json:"records"`
 	}
-	if d.Record != nil || !requiredObject(d.RRSet, &set, "name", "type", "ttl", "records") ||
-		!strings.EqualFold(set.Name, name) || !strings.EqualFold(set.Type, typ) || !validTTL(set.TTL) || len(set.Records) == 0 {
-		return false
+	if d.Record != nil || d.DryRun != nil || d.Changes != nil || !requiredObject(d.RRSet, &set, "name", "type", "ttl", "records") ||
+		!validSegment(set.Name) || !validSegment(set.Type) || !validTTL(set.TTL) || len(set.Records) == 0 {
+		return nil
 	}
+	result := &RRSet{Name: set.Name, Type: set.Type, TTL: set.TTL, Records: make([]RRSetRecord, 0, len(set.Records))}
 	for _, raw := range set.Records {
 		var record struct {
 			Content  string `json:"content"`
@@ -60,10 +68,11 @@ func (d matchData) validSet(name, typ string) bool {
 			Disabled bool   `json:"disabled"`
 		}
 		if !requiredObject(raw, &record, "content", "priority", "disabled") || !validPriority(record.Priority) {
-			return false
+			return nil
 		}
+		result.Records = append(result.Records, RRSetRecord(record))
 	}
-	return true
+	return result
 }
 
 // Poweradmin returns relative owners. Resolve dotted input against the actual
@@ -95,6 +104,7 @@ func relativeOwner(ctx context.Context, c *Client, zoneID int, name string) (str
 }
 
 type guardedWrite struct {
+	expected          *RRSetUpsertOpts
 	client            *Client
 	zoneID            int
 	name, typ, header string
@@ -103,10 +113,14 @@ type guardedWrite struct {
 // A successful HTTP exchange alone cannot confirm a mutation. Keep the
 // existing APIError on rejection and distinguish uncertain write outcomes.
 func (g *guardedWrite) write(ctx context.Context, method, path string, body any) (*RecordWithComment, *Response, error) {
+	unconfirmed := ErrIfMatchUnconfirmed
+	if g.header == "" {
+		unconfirmed = ErrRRSetUnconfirmed
+	}
 	g.client.ifMatch = g.header
 	resp, err := g.client.do(ctx, method, path, body)
 	if err != nil {
-		return nil, resp, fmt.Errorf("%w: %w", ErrIfMatchUnconfirmed, err)
+		return nil, resp, fmt.Errorf("%w: %w", unconfirmed, err)
 	}
 	var data matchData
 	err = g.client.parse(resp, checkedResult{&data})
@@ -114,17 +128,18 @@ func (g *guardedWrite) write(ctx context.Context, method, path string, body any)
 		return nil, resp, err
 	}
 	if err != nil {
-		return nil, resp, ErrIfMatchUnconfirmed
+		return nil, resp, unconfirmed
 	}
 	if method == http.MethodDelete {
 		if resp.StatusCode != http.StatusNoContent {
-			return nil, resp, ErrIfMatchUnconfirmed
+			return nil, resp, unconfirmed
 		}
 		return nil, resp, nil
 	}
 	if _, ok := body.(schema.RRSetUpsertRequest); ok {
-		if resp.StatusCode != http.StatusOK || !data.validSet(g.name, g.typ) {
-			return nil, resp, ErrIfMatchUnconfirmed
+		set := data.decodeSet()
+		if resp.StatusCode != http.StatusOK || set == nil || !strings.EqualFold(set.Name, g.name) || !strings.EqualFold(set.Type, g.typ) || (g.expected != nil && !set.matches(*g.expected)) {
+			return nil, resp, unconfirmed
 		}
 		return nil, resp, nil
 	}
@@ -134,7 +149,7 @@ func (g *guardedWrite) write(ctx context.Context, method, path string, body any)
 	}
 	rec := data.record(g.zoneID)
 	if resp.StatusCode != want || rec == nil || !strings.EqualFold(rec.Name, g.name) || !strings.EqualFold(rec.Type, g.typ) {
-		return nil, resp, ErrIfMatchUnconfirmed
+		return nil, resp, unconfirmed
 	}
 	return rec, resp, nil
 }

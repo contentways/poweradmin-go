@@ -297,7 +297,8 @@ func (c *Client) parse(resp *Response, result any) error {
 
 	strict, check := result.(strictResult)
 	if check {
-		if !validEnvelope(body) {
+		_, matchResponse := strict.dst.(*matchData)
+		if !validEnvelope(body, matchResponse) {
 			return errors.New("poweradmin: ambiguous or incomplete API response")
 		}
 		result = strict.dst

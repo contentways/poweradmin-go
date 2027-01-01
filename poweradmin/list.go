@@ -168,15 +168,10 @@ func (r *RRSetClient) ListWithOptions(ctx context.Context, zoneID int, opts RRSe
 	}
 	rrsets := make([]*RRSet, len(result.RRSets))
 	for i, s := range result.RRSets {
-		if err := checkRecordFilters(opts.Type, opts.Name, "", s.Type, s.Name, ""); err != nil {
+		rr := RRSetFromSchema(s)
+		if err := checkSetFilters(opts, &rr); err != nil {
 			return nil, resp, err
 		}
-		if strings.TrimSpace(opts.Content) != "" && !slices.ContainsFunc(s.Records, func(record schema.RRSetRecord) bool {
-			return matchesSubstring(record.Content, opts.Content)
-		}) {
-			return nil, resp, fmt.Errorf("%w: content", ErrFilterMismatch)
-		}
-		rr := RRSetFromSchema(s)
 		rrsets[i] = &rr
 	}
 	return rrsets, resp, nil
@@ -271,4 +266,14 @@ func (c *ZoneTemplateClient) All(ctx context.Context) ([]*ZoneTemplate, error) {
 // AllWithOptions collects matching [ZoneTemplate] values from page one, preserving filters and sort order.
 func (c *ZoneTemplateClient) AllWithOptions(ctx context.Context, opts ListOptions) ([]*ZoneTemplate, error) {
 	return collectPages(&opts, func() ([]*ZoneTemplate, *Response, error) { return c.ListWithOptions(ctx, opts) })
+}
+
+func checkSetFilters(opts RRSetListOptions, s *RRSet) error {
+	if err := checkRecordFilters(opts.Type, opts.Name, "", s.Type, s.Name, ""); err != nil {
+		return err
+	}
+	if strings.TrimSpace(opts.Content) != "" && !slices.ContainsFunc(s.Records, func(record RRSetRecord) bool { return matchesSubstring(record.Content, opts.Content) }) {
+		return fmt.Errorf("%w: content", ErrFilterMismatch)
+	}
+	return nil
 }
