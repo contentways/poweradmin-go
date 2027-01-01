@@ -358,3 +358,39 @@ func TestAPIKeyAmbiguousEnvelope(t *testing.T) {
 		t.Fatal("ambiguous response accepted or leaked")
 	}
 }
+
+func TestAPIKeyScopeUnknown(t *testing.T) {
+	for _, field := range []string{"acme_only", "record_names", "restrict_zone_settings", "record_types", "future_scope"} {
+		c := newAPIKeyClient(t, func(w http.ResponseWriter, r *http.Request) {
+			m := apiKeyMetadata()
+			m[field] = "private"
+			switch r.Method {
+			case http.MethodPost:
+				m["secret_key"] = "private"
+				writeEnvelope(t, w, 201, m)
+			case http.MethodGet:
+				if r.URL.Path == "/api/v2/api-keys" {
+					writeEnvelope(t, w, 200, []any{m})
+					return
+				}
+				writeEnvelope(t, w, 200, m)
+			default:
+				writeEnvelope(t, w, 200, m)
+			}
+		})
+		ctx := t.Context()
+		issued, _, err := c.APIKey.Create(ctx, APIKeyCreateOpts{Name: "batch"})
+		if issued != nil || !errors.Is(err, ErrAPIKeyScopeUnknown) || strings.Contains(err.Error(), "private") {
+			t.Fatal(issued, err)
+		}
+		if k, _, err := c.APIKey.GetByID(ctx, 3); k != nil || !errors.Is(err, ErrAPIKeyScopeUnknown) {
+			t.Fatal(k, err)
+		}
+		if keys, _, err := c.APIKey.List(ctx); keys != nil || !errors.Is(err, ErrAPIKeyScopeUnknown) {
+			t.Fatal(keys, err)
+		}
+		if k, _, err := c.APIKey.Update(ctx, 3, APIKeyUpdateOpts{Name: new("batch")}); k != nil || !errors.Is(err, ErrAPIKeyScopeUnknown) {
+			t.Fatal(k, err)
+		}
+	}
+}

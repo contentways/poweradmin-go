@@ -57,7 +57,7 @@ func validAPIKeyID(id int) bool { return id > 0 && id <= math.MaxInt32 }
 
 func validAPIKeyOperation(op string) bool {
 	switch op {
-	case "view", "create", "update", "delete":
+	case APIKeyOperationView, APIKeyOperationCreate, APIKeyOperationUpdate, APIKeyOperationDelete:
 		return true
 	default:
 		return false
