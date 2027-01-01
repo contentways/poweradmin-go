@@ -33,20 +33,14 @@ type PermissionTemplateClient struct {
 }
 
 // GetByName returns a single [PermissionTemplate] by name.
-// Falls back to a list scan since there is no dedicated by-name endpoint.
+// Searches by substring and verifies the exact name on each page.
 // Note: list responses do not include the full permission list — call
 // [PermissionTemplateClient.GetByID] on the result to get permissions.
 func (c *PermissionTemplateClient) GetByName(ctx context.Context, name string) (*PermissionTemplate, *Response, error) {
-	templates, resp, err := c.List(ctx)
-	if err != nil {
-		return nil, resp, err
-	}
-	for _, tpl := range templates {
-		if tpl.Name == name {
-			return tpl, resp, nil
-		}
-	}
-	return nil, resp, &APIError{StatusCode: 404, Message: fmt.Sprintf("permission template not found: %s", name)}
+	opts := ListOptions{Query: name}
+	return findOne(&opts, func() ([]*PermissionTemplate, *Response, error) {
+		return c.ListWithOptions(ctx, PermissionTemplateListOptions{ListOptions: opts})
+	}, func(item *PermissionTemplate) bool { return item.Name == name }, "permission template", name)
 }
 
 // GetByID returns a single [PermissionTemplate] with its full permission list.
@@ -63,17 +57,7 @@ func (c *PermissionTemplateClient) GetByID(ctx context.Context, id int) (*Permis
 // List returns all [PermissionTemplate]s. The permission list is typically not
 // populated in list responses — use [PermissionTemplateClient.GetByID] for that.
 func (c *PermissionTemplateClient) List(ctx context.Context) ([]*PermissionTemplate, *Response, error) {
-	var result schema.PermissionTemplateListResponse
-	resp, err := c.client.get(ctx, "permission-templates", &result)
-	if err != nil {
-		return nil, resp, err
-	}
-	templates := make([]*PermissionTemplate, len(result.Templates))
-	for i, s := range result.Templates {
-		tpl := PermissionTemplateFromSchema(s)
-		templates[i] = &tpl
-	}
-	return templates, resp, nil
+	return c.ListWithOptions(ctx, PermissionTemplateListOptions{})
 }
 
 // Create creates a new [PermissionTemplate].

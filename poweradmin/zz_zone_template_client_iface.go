@@ -9,7 +9,7 @@ import (
 // IZoneTemplateClient ...
 type IZoneTemplateClient interface {
 	// GetByName returns a single [ZoneTemplate] by name.
-	// The template endpoint is not paginated, so this is a single-page scan.
+	// Searches by substring and verifies the exact name on each page.
 	GetByName(ctx context.Context, name string) (*ZoneTemplate, *Response, error)
 	// GetByID returns a single [ZoneTemplate].
 	GetByID(ctx context.Context, id int) (*ZoneTemplate, *Response, error)

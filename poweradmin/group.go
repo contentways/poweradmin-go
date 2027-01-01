@@ -70,24 +70,12 @@ type GroupClient struct {
 }
 
 // GetByName returns a single [Group] by name.
-// Paginates the list endpoint and matches client-side.
+// Searches by substring and verifies the exact name on each page.
 func (g *GroupClient) GetByName(ctx context.Context, name string) (*Group, *Response, error) {
-	opts := ListOpts{Page: 1, PerPage: 100}
-	for {
-		groups, resp, err := g.List(ctx, opts)
-		if err != nil {
-			return nil, resp, err
-		}
-		for _, group := range groups {
-			if group.Name == name {
-				return group, resp, nil
-			}
-		}
-		if resp.Meta.Pagination == nil || resp.Meta.Pagination.Page >= resp.Meta.Pagination.LastPage {
-			return nil, resp, &APIError{StatusCode: 404, Message: fmt.Sprintf("group not found: %s", name)}
-		}
-		opts.Page++
-	}
+	opts := ListOptions{Query: name}
+	return findOne(&opts, func() ([]*Group, *Response, error) {
+		return g.ListWithOptions(ctx, opts)
+	}, func(item *Group) bool { return item.Name == name }, "group", name)
 }
 
 // GetByID returns a single [Group] by ID.
@@ -103,35 +91,12 @@ func (g *GroupClient) GetByID(ctx context.Context, id int) (*Group, *Response, e
 
 // List returns one page of [Group]s.
 func (g *GroupClient) List(ctx context.Context, opts ListOpts) ([]*Group, *Response, error) {
-	path := appendQuery("groups", opts.values())
-	var result schema.GroupListResponse
-	resp, err := g.client.get(ctx, path, &result)
-	if err != nil {
-		return nil, resp, err
-	}
-	groups := make([]*Group, len(result.Groups))
-	for i, s := range result.Groups {
-		group := GroupFromSchema(s)
-		groups[i] = &group
-	}
-	return groups, resp, nil
+	return g.ListWithOptions(ctx, opts.options())
 }
 
 // All returns all [Group]s across all pages.
 func (g *GroupClient) All(ctx context.Context) ([]*Group, error) {
-	var all []*Group
-	opts := ListOpts{Page: 1, PerPage: 100}
-	for {
-		groups, resp, err := g.List(ctx, opts)
-		if err != nil {
-			return nil, err
-		}
-		all = append(all, groups...)
-		if resp.Meta.Pagination == nil || resp.Meta.Pagination.Page >= resp.Meta.Pagination.LastPage {
-			return all, nil
-		}
-		opts.Page++
-	}
+	return g.AllWithOptions(ctx, ListOptions{})
 }
 
 // Create creates a new [Group] and returns the new ID.
@@ -185,17 +150,7 @@ func (g *GroupClient) DeleteWithOpts(ctx context.Context, id int, opts GroupDele
 
 // Members returns the [GroupMember]s of a group.
 func (g *GroupClient) Members(ctx context.Context, id int) ([]*GroupMember, *Response, error) {
-	var result schema.GroupMemberListResponse
-	resp, err := g.client.get(ctx, fmt.Sprintf("groups/%d/members", id), &result)
-	if err != nil {
-		return nil, resp, err
-	}
-	members := make([]*GroupMember, len(result.Members))
-	for i, s := range result.Members {
-		m := GroupMemberFromSchema(s)
-		members[i] = &m
-	}
-	return members, resp, nil
+	return g.MembersWithOptions(ctx, id, ListOptions{})
 }
 
 // AddMember adds a user to a group.
@@ -211,17 +166,7 @@ func (g *GroupClient) RemoveMember(ctx context.Context, groupID, userID int) (*R
 
 // Zones returns the zones associated with a group.
 func (g *GroupClient) Zones(ctx context.Context, id int) ([]*GroupZone, *Response, error) {
-	var result schema.GroupZoneListResponse
-	resp, err := g.client.get(ctx, fmt.Sprintf("groups/%d/zones", id), &result)
-	if err != nil {
-		return nil, resp, err
-	}
-	zones := make([]*GroupZone, len(result.Zones))
-	for i, s := range result.Zones {
-		z := GroupZoneFromSchema(s)
-		zones[i] = &z
-	}
-	return zones, resp, nil
+	return g.ZonesWithOptions(ctx, id, ListOptions{})
 }
 
 // AddZone associates a zone with a group.

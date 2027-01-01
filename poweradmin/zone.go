@@ -135,30 +135,18 @@ func (z *ZoneClient) GetByID(ctx context.Context, id int) (*Zone, *Response, err
 // Like all list results, the returned zone only carries ID, Name, Type and
 // CreatedAt.
 func (z *ZoneClient) GetByName(ctx context.Context, name string) (*Zone, *Response, error) {
-	opts := ListOpts{Page: 1, PerPage: 100}
-	for {
+	opts := ListOptions{}
+	return findOne(&opts, func() ([]*Zone, *Response, error) {
 		q := opts.values()
 		q.Set("name", name)
-		zones, resp, err := z.list(ctx, q)
-		if err != nil {
-			return nil, resp, err
-		}
-		for _, zone := range zones {
-			if zone.Name == name {
-				return zone, resp, nil
-			}
-		}
-		if resp.Meta.Pagination == nil || resp.Meta.Pagination.Page >= resp.Meta.Pagination.LastPage {
-			return nil, resp, &APIError{StatusCode: 404, Message: fmt.Sprintf("zone not found: %s", name)}
-		}
-		opts.Page++
-	}
+		return z.list(ctx, q)
+	}, func(item *Zone) bool { return item.Name == name }, "zone", name)
 }
 
 // List returns one page of [Zone]s. The list endpoint only returns ID, Name,
 // Type and CreatedAt; see [Zone].
 func (z *ZoneClient) List(ctx context.Context, opts ListOpts) ([]*Zone, *Response, error) {
-	return z.list(ctx, opts.values())
+	return z.ListWithOptions(ctx, opts.options())
 }
 
 func (z *ZoneClient) list(ctx context.Context, query url.Values) ([]*Zone, *Response, error) {
@@ -178,19 +166,7 @@ func (z *ZoneClient) list(ctx context.Context, query url.Values) ([]*Zone, *Resp
 
 // All returns all [Zone]s across all pages.
 func (z *ZoneClient) All(ctx context.Context) ([]*Zone, error) {
-	var all []*Zone
-	opts := ListOpts{Page: 1, PerPage: 100}
-	for {
-		zones, resp, err := z.List(ctx, opts)
-		if err != nil {
-			return nil, err
-		}
-		all = append(all, zones...)
-		if resp.Meta.Pagination == nil || resp.Meta.Pagination.Page >= resp.Meta.Pagination.LastPage {
-			return all, nil
-		}
-		opts.Page++
-	}
+	return z.AllWithOptions(ctx, ListOptions{})
 }
 
 // Create creates a new [Zone] and returns the new ID.

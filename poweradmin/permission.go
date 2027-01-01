@@ -34,33 +34,10 @@ func (p *PermissionClient) GetByID(ctx context.Context, id int) (*Permission, *R
 
 // List returns one page of [Permission]s.
 func (p *PermissionClient) List(ctx context.Context, opts ListOpts) ([]*Permission, *Response, error) {
-	path := appendQuery("permissions", opts.values())
-	var result schema.PermissionListResponse
-	resp, err := p.client.get(ctx, path, &result)
-	if err != nil {
-		return nil, resp, err
-	}
-	perms := make([]*Permission, len(result.Permissions))
-	for i, s := range result.Permissions {
-		perm := PermissionFromSchema(s)
-		perms[i] = &perm
-	}
-	return perms, resp, nil
+	return p.ListWithOptions(ctx, opts.options())
 }
 
 // All returns all [Permission]s across all pages.
 func (p *PermissionClient) All(ctx context.Context) ([]*Permission, error) {
-	var all []*Permission
-	opts := ListOpts{Page: 1, PerPage: 100}
-	for {
-		perms, resp, err := p.List(ctx, opts)
-		if err != nil {
-			return nil, err
-		}
-		all = append(all, perms...)
-		if resp.Meta.Pagination == nil || resp.Meta.Pagination.Page >= resp.Meta.Pagination.LastPage {
-			return all, nil
-		}
-		opts.Page++
-	}
+	return p.AllWithOptions(ctx, ListOptions{})
 }

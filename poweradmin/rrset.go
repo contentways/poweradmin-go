@@ -52,17 +52,7 @@ func (r *RRSetClient) Get(ctx context.Context, zoneID int, name, recordType stri
 
 // List returns all [RRSet]s in a zone.
 func (r *RRSetClient) List(ctx context.Context, zoneID int) ([]*RRSet, *Response, error) {
-	var result schema.RRSetListResponse
-	resp, err := r.client.get(ctx, fmt.Sprintf("zones/%d/rrsets", zoneID), &result)
-	if err != nil {
-		return nil, resp, err
-	}
-	rrsets := make([]*RRSet, len(result.RRSets))
-	for i, s := range result.RRSets {
-		rr := RRSetFromSchema(s)
-		rrsets[i] = &rr
-	}
-	return rrsets, resp, nil
+	return r.ListWithOptions(ctx, zoneID, RRSetListOptions{})
 }
 
 // Upsert creates or replaces an [RRSet] via PUT. The API treats this as an

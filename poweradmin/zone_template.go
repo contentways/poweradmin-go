@@ -59,18 +59,12 @@ type ZoneTemplateClient struct {
 }
 
 // GetByName returns a single [ZoneTemplate] by name.
-// The template endpoint is not paginated, so this is a single-page scan.
+// Searches by substring and verifies the exact name on each page.
 func (c *ZoneTemplateClient) GetByName(ctx context.Context, name string) (*ZoneTemplate, *Response, error) {
-	templates, resp, err := c.List(ctx)
-	if err != nil {
-		return nil, resp, err
-	}
-	for _, tpl := range templates {
-		if tpl.Name == name {
-			return tpl, resp, nil
-		}
-	}
-	return nil, resp, &APIError{StatusCode: 404, Message: fmt.Sprintf("zone template not found: %s", name)}
+	opts := ListOptions{Query: name}
+	return findOne(&opts, func() ([]*ZoneTemplate, *Response, error) {
+		return c.ListWithOptions(ctx, opts)
+	}, func(item *ZoneTemplate) bool { return item.Name == name }, "zone template", name)
 }
 
 // GetByID returns a single [ZoneTemplate].
@@ -86,17 +80,7 @@ func (c *ZoneTemplateClient) GetByID(ctx context.Context, id int) (*ZoneTemplate
 
 // List returns all [ZoneTemplate]s.
 func (c *ZoneTemplateClient) List(ctx context.Context) ([]*ZoneTemplate, *Response, error) {
-	var result schema.ZoneTemplateListResponse
-	resp, err := c.client.get(ctx, "zone-templates", &result)
-	if err != nil {
-		return nil, resp, err
-	}
-	templates := make([]*ZoneTemplate, len(result.Templates))
-	for i, s := range result.Templates {
-		tpl := ZoneTemplateFromSchema(s)
-		templates[i] = &tpl
-	}
-	return templates, resp, nil
+	return c.ListWithOptions(ctx, ListOptions{})
 }
 
 // Create creates a new [ZoneTemplate].
@@ -150,17 +134,7 @@ func (c *ZoneTemplateClient) Delete(ctx context.Context, id int) (*Response, err
 
 // Records returns all records belonging to the template.
 func (c *ZoneTemplateClient) Records(ctx context.Context, templateID int) ([]*ZoneTemplateRecord, *Response, error) {
-	var result schema.ZoneTemplateRecordListResponse
-	resp, err := c.client.get(ctx, fmt.Sprintf("zone-templates/%d/records", templateID), &result)
-	if err != nil {
-		return nil, resp, err
-	}
-	records := make([]*ZoneTemplateRecord, len(result.Records))
-	for i, s := range result.Records {
-		rec := ZoneTemplateRecordFromSchema(s)
-		records[i] = &rec
-	}
-	return records, resp, nil
+	return c.RecordsWithOptions(ctx, templateID, ZoneTemplateRecordListOptions{})
 }
 
 // GetRecord returns a single template record.
