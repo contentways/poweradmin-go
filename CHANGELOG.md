@@ -1,5 +1,26 @@
 # Changelog
 
+## [v5.1.0](https://github.com/contentways/poweradmin-go/releases/tag/v5.1.0)
+
+### Features
+
+- **metrics**: add optional Prometheus instrumentation for API requests and retries
+- **lists**: support filtering, sorting and pagination across API collections
+- **records**: support stored comments on individual and bulk record operations
+- **zones**: expose creation diagnostics and support DNSSEC key import
+- **records**: expose bulk warnings and request companion PTR records
+- **records**: preview bulk changes with a dry run capability check
+- **api**: add audit log queries, zone transfers and API key management
+- **api**: add change requests, capability discovery and RRSet dry runs
+- **records**: support conditional record and RRSet writes with If-Match
+- **api**: check API key scopes and manage dedicated permission templates
+- **rrsets**: validate complete responses and confirm checked writes
+- **api-keys**: support partial permission template updates
+
+### Bug Fixes
+
+- redact query diagnostics and verify record writes and zone lookups
+
 ## [v5.0.0](https://github.com/contentways/poweradmin-go/releases/tag/v5.0.0)
 
 ### Features
