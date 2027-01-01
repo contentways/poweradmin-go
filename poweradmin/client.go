@@ -40,6 +40,8 @@ type Client struct {
 	metrics     *instrumentation.Metrics
 
 	// Per-resource clients
+	Capabilities       CapabilitiesClient
+	ChangeRequest      ChangeRequestClient
 	Audit              AuditClient
 	APIKey             APIKeyClient
 	Zone               ZoneClient
@@ -98,6 +100,8 @@ func NewClient(opts ...Option) (*Client, error) {
 		c.httpClient = &hc
 	}
 
+	c.Capabilities = CapabilitiesClient{client: c}
+	c.ChangeRequest = ChangeRequestClient{client: c}
 	c.Audit = AuditClient{client: c}
 	c.APIKey = APIKeyClient{client: c}
 	c.Zone = ZoneClient{client: c}
@@ -255,8 +259,13 @@ func (c *Client) parse(resp *Response, result any) error {
 		return nil
 	}
 
+	decodeFailure := newAPIError
+	if checked, ok := result.(checkedResult); ok {
+		decodeFailure = newCheckedAPIError
+		result = strictResult(checked)
+	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return newAPIError(resp.StatusCode, body)
+		return decodeFailure(resp.StatusCode, body)
 	}
 
 	strict, check := result.(strictResult)
@@ -271,7 +280,7 @@ func (c *Client) parse(resp *Response, result any) error {
 		return fmt.Errorf("poweradmin: parse API response: %w", err)
 	}
 	if !apiResp.Success {
-		return newAPIError(resp.StatusCode, body)
+		return decodeFailure(resp.StatusCode, body)
 	}
 
 	if apiResp.Pagination != nil {

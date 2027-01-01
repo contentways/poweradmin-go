@@ -17,6 +17,8 @@ var metricRoutes = []string{
 	"/permission-templates", "/permission-templates/{id}", "/permissions", "/permissions/{id}",
 	"/zones/{id}/notify", "/zones/{id}/retrieve",
 	"/audit/changes", "/api-keys", "/api-keys/{id}",
+	"/capabilities", "/zones/{id}/change-requests", "/change-requests", "/change-requests/{id}",
+	"/change-requests/{id}/approve", "/change-requests/{id}/reject",
 	"/server/status", "/dynamic-dns",
 }
 

@@ -41,6 +41,9 @@ func decodeUniqueObject(raw []byte, dst any) bool {
 // can collapse duplicate fields. Dynamic audit snapshots remain opaque.
 type strictResult struct{ dst any }
 
+// checkedResult also requires an unambiguous failure envelope on HTTP errors.
+type checkedResult strictResult
+
 func validEnvelope(body []byte) bool {
 	var fields map[string]json.RawMessage
 	if !decodeUniqueObject(body, &fields) {
@@ -64,4 +67,15 @@ func validEnvelope(body []byte) bool {
 		}
 	}
 	return true
+}
+
+// Validate before newAPIError collapses duplicate data or success keys.
+func newCheckedAPIError(status int, body []byte) *APIError {
+	var env struct {
+		Success *bool `json:"success"`
+	}
+	if !decodeUniqueObject(body, &env) || env.Success == nil || *env.Success {
+		return &APIError{StatusCode: status, Message: "invalid error response", invalidData: true}
+	}
+	return newAPIError(status, body)
 }

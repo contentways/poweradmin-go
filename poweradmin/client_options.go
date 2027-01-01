@@ -67,7 +67,8 @@ func WithTimeout(d time.Duration) Option {
 // [WithRetryBackoff].
 //
 // [DNSSECClient.ImportKey], [RecordClient.BulkDryRun], [ZoneClient.Notify],
-// [ZoneClient.Retrieve] and [APIKeyClient] methods never retry.
+// [ZoneClient.Retrieve], [RRSetClient.DryRun], [APIKeyClient] methods and
+// [ChangeRequestClient] mutations never retry.
 // Other requests retry HTTP 429.
 // Network errors and 5xx responses are only retried for idempotent methods
 // (GET, PUT, DELETE), because a failed POST or PATCH may already have been

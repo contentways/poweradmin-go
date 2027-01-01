@@ -58,6 +58,10 @@ func (r *RRSetClient) List(ctx context.Context, zoneID int) ([]*RRSet, *Response
 // Upsert creates or replaces an [RRSet] via PUT. The API treats this as an
 // idempotent create-or-update on (name, type) within the zone.
 func (r *RRSetClient) Upsert(ctx context.Context, zoneID int, opts RRSetUpsertOpts) (*Response, error) {
+	return r.client.put(ctx, fmt.Sprintf("zones/%d/rrsets", zoneID), opts.toSchema(), nil)
+}
+
+func (opts RRSetUpsertOpts) toSchema() schema.RRSetUpsertRequest {
 	records := make([]schema.RRSetRecord, len(opts.Records))
 	for i, rec := range opts.Records {
 		records[i] = schema.RRSetRecord{
@@ -66,13 +70,12 @@ func (r *RRSetClient) Upsert(ctx context.Context, zoneID int, opts RRSetUpsertOp
 			Disabled: rec.Disabled,
 		}
 	}
-	req := schema.RRSetUpsertRequest{
+	return schema.RRSetUpsertRequest{
 		Name:    opts.Name,
 		Type:    opts.Type,
 		TTL:     opts.TTL,
 		Records: records,
 	}
-	return r.client.put(ctx, fmt.Sprintf("zones/%d/rrsets", zoneID), req, nil)
 }
 
 // Delete deletes the [RRSet] identified by name and type within a zone.
