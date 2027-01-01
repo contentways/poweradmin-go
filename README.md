@@ -171,6 +171,65 @@ poweradmin.WithBasicAuth(os.Getenv("POWERADMIN_USER"), os.Getenv("POWERADMIN_PAS
 | `WithRetry`             | Retry transient failures by [method](#retries)                |
 | `WithRetryBackoff`      | Custom backoff strategy (defaults to exp + jitter)   |
 | `WithDebugWriter`       | Log requests to an `io.Writer` (e.g. `os.Stderr`)    |
+| `WithInstrumentation`   | Record [Prometheus metrics](#prometheus-metrics) in a supplied registry |
+
+## Prometheus metrics
+
+Pass a `prometheus.Registerer` to enable client metrics. For example, use
+`prometheus` and `prometheus/promhttp` from `github.com/prometheus/client_golang`
+to expose a private registry on your application's HTTP mux.
+
+```go
+reg := prometheus.NewRegistry()
+client, err := poweradmin.NewClient(
+    poweradmin.WithBaseURL(os.Getenv("POWERADMIN_URL")),
+    poweradmin.WithAPIKey(os.Getenv("POWERADMIN_API_KEY")),
+    poweradmin.WithInstrumentation(reg),
+)
+if err != nil {
+    return err
+}
+mux.Handle("/metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
+```
+
+Instrumentation is off by default. The SDK never starts a server or chooses a
+global registry. Clients sharing a registry aggregate their metrics. Use
+`prometheus.WrapRegistererWithPrefix` to separate clients if needed.
+Passing `nil` disables instrumentation. A typed nil registerer or a conflicting
+registration causes `NewClient` to return an error. The SDK wraps the transport
+on a shallow copy of the HTTP client, preserving the caller's transport.
+
+| Metric | Type | Labels |
+| --- | --- | --- |
+| `poweradmin_api_requests_total` | Counter | `api_endpoint`, `method`, `code` |
+| `poweradmin_api_request_duration_seconds` | Histogram | `method` |
+| `poweradmin_api_in_flight_requests` | Gauge | None |
+| `poweradmin_api_retries_total` | Counter | `method`, `reason` |
+| `poweradmin_api_transport_errors_total` | Counter | `method`, `reason` |
+
+Each HTTP round trip counts separately, including followed redirects and SDK
+retries. Duration and in-flight requests cover the wait for response headers
+or an error, excluding retry backoff and body decoding. A rejected redirect
+records its HTTP status and stops the request. Only SDK retries increment
+the retry counter, with reason `rate_limit` (429), `server_error` (5xx) or
+`transport_error`.
+
+A context canceled before the request starts produces no HTTP metrics.
+Canceling a running request records `code="canceled"` without a transport
+error. Other transport failures use `code="error"` and increment the error
+counter with reason `timeout`, `network`, `tls` or `other`.
+
+Methods are lowercase. Endpoint labels use fixed templates such as
+`/zones/{id}/records/{record_id}`. Unknown paths and redirects outside the
+configured API use `unknown`. Query parameters, identifiers, credentials
+and error messages are never copied into labels.
+
+Run [the Prometheus example](examples/prometheus/main.go) with
+`POWERADMIN_URL` and `POWERADMIN_API_KEY` set to print a sample scrape.
+
+```sh
+go run ./examples/prometheus
+```
 
 ## Resources
 

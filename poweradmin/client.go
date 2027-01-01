@@ -14,7 +14,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/contentways/poweradmin-go/v5/poweradmin/internal/instrumentation"
 	"github.com/contentways/poweradmin-go/v5/poweradmin/schema"
+	"github.com/prometheus/client_golang/prometheus"
 )
 
 const (
@@ -34,6 +36,8 @@ type Client struct {
 	httpClient  *http.Client
 	retry       *retryConfig
 	debugWriter io.Writer
+	registerer  prometheus.Registerer
+	metrics     *instrumentation.Metrics
 
 	// Per-resource clients
 	Zone               ZoneClient
@@ -71,6 +75,25 @@ func NewClient(opts ...Option) (*Client, error) {
 	}
 	if c.apiKey == "" && c.username == "" {
 		return nil, fmt.Errorf("poweradmin: authentication is required (use WithAPIKey or WithBasicAuth)")
+	}
+
+	if c.httpClient == nil {
+		return nil, fmt.Errorf("poweradmin: HTTP client must not be nil")
+	}
+	if c.registerer != nil {
+		base, err := url.Parse(c.buildURL(""))
+		if err != nil {
+			return nil, fmt.Errorf("poweradmin: invalid API URL: %w", err)
+		}
+		metrics, err := instrumentation.Register(c.registerer)
+		if err != nil {
+			return nil, err
+		}
+		c.metrics = metrics
+		// Keep the caller's transport and other clients using it untouched.
+		hc := *c.httpClient
+		hc.Transport = metrics.Transport(hc.Transport, base)
+		c.httpClient = &hc
 	}
 
 	c.Zone = ZoneClient{client: c}
@@ -115,6 +138,7 @@ func (c *Client) do(ctx context.Context, method, path string, body any) (*Respon
 		maxAttempts = c.retry.maxAttempts
 	}
 
+	var retryReason string
 	var lastErr error
 	for attempt := 0; attempt < maxAttempts; attempt++ {
 		if attempt > 0 {
@@ -125,6 +149,10 @@ func (c *Client) do(ctx context.Context, method, path string, body any) (*Respon
 				return nil, ctx.Err()
 			case <-time.After(delay):
 			}
+		}
+
+		if err := ctx.Err(); err != nil {
+			return nil, err
 		}
 
 		var rdr io.Reader
@@ -146,20 +174,24 @@ func (c *Client) do(ctx context.Context, method, path string, body any) (*Respon
 			req.SetBasicAuth(c.username, c.password)
 		}
 
+		if attempt > 0 && c.metrics != nil {
+			c.metrics.Retry(method, retryReason)
+		}
 		start := time.Now()
 		httpResp, err := c.httpClient.Do(req)
 		dur := time.Since(start)
 
 		if err != nil {
 			c.debugf("%s %s -> ERR %v (%s)", method, path, err, dur)
-			// Context cancellation: don't retry.
-			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			// A non-nil response with an error means CheckRedirect refused the redirect.
+			if httpResp != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 				return nil, err
 			}
 			if !shouldRetryError(method) {
 				return nil, err
 			}
 			lastErr = err
+			retryReason = "transport_error"
 			continue
 		}
 
@@ -170,6 +202,10 @@ func (c *Client) do(ctx context.Context, method, path string, body any) (*Respon
 				c.debugf("close response body: %v", err)
 			}
 			lastErr = fmt.Errorf("poweradmin: HTTP %d", httpResp.StatusCode)
+			retryReason = "server_error"
+			if httpResp.StatusCode == http.StatusTooManyRequests {
+				retryReason = "rate_limit"
+			}
 			continue
 		}
 		return &Response{Response: httpResp}, nil
