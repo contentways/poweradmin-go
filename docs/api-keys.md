@@ -123,6 +123,26 @@ opts := poweradmin.APIKeyCreateOpts{
 // Pass opts to client.APIKey.Create and store the one-time secret securely.
 ```
 
+Use `Patch` to change only selected fields. It reads the current template
+once, merges the supplied values and verifies the stored result. An omitted
+permission list preserves existing grants. Use `[]int{}` to remove them all.
+
+```go
+updated, _, err := templates.Patch(ctx, tpl.ID, poweradmin.APIKeyTemplatePatch{
+    Descr: new("Read DNS records"),
+    Expected: tpl,
+})
+if err != nil {
+    return err
+}
+fmt.Println(updated.ID)
+```
+
+Pass a complete previous template as `Expected` to detect changes before
+the write. A mismatch returns `ErrAPIKeyTemplateConflict` without submitting
+a PUT. The server cannot guard the interval between reading and writing
+a template. The existing `Update` method still accepts full options.
+
 `List` and `All` take `ListOptions`. `GetByName` and `GetByID` load full
 permissions. Names need not be unique. `GetByName` checks all pages for
 exact matches and returns `ErrAmbiguousAPIKeyTemplate` on a second match.
