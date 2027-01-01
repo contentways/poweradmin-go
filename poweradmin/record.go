@@ -155,39 +155,45 @@ func (r *RecordClient) Delete(ctx context.Context, zoneID int, recordID string) 
 	return r.client.delete(ctx, fmt.Sprintf("zones/%d/records/%s", zoneID, recordID))
 }
 
-// Bulk executes multiple record operations atomically against the given zone.
+// Bulk executes multiple record operations against the given zone.
+// Local SQL transactions roll back on failure. With the PowerDNS API backend,
+// earlier writes may persist. Use [RecordClient.BulkWithResult] for warnings.
 func (r *RecordClient) Bulk(ctx context.Context, zoneID int, ops []BulkRecordOperation) (*BulkRecordsResult, *Response, error) {
 	return r.BulkWithOpts(ctx, zoneID, ops, BulkRecordsOpts{})
 }
 
 // BulkWithOpts is [RecordClient.Bulk] with a change comment; see [BulkRecordsOpts].
 func (r *RecordClient) BulkWithOpts(ctx context.Context, zoneID int, ops []BulkRecordOperation, opts BulkRecordsOpts) (*BulkRecordsResult, *Response, error) {
-	schemaOps := make([]schema.BulkRecordOperation, len(ops))
+	operations := make([]schema.BulkRecordOperationWithOptions, len(ops))
 	for i, op := range ops {
-		schemaOps[i] = op.toSchema()
+		operations[i] = op.toSchema(nil, false)
 	}
-	return r.bulk(ctx, zoneID, schema.BulkRecordsRequest{Operations: schemaOps, Comment: opts.Comment})
+	return r.bulk(ctx, zoneID, operations, opts)
 }
 
-func (op BulkRecordOperation) toSchema() schema.BulkRecordOperation {
-	return schema.BulkRecordOperation{
-		Action:      op.Action,
-		ID:          op.RecordID,
-		SetTTL:      op.SetTTL,
-		SetPriority: op.SetPriority,
-		SetDisabled: op.SetDisabled,
-		Name:        op.Name,
-		Type:        op.Type,
-		Content:     op.Content,
-		TTL:         op.TTL,
-		Priority:    op.Priority,
-		Disabled:    op.Disabled,
+func (op BulkRecordOperation) toSchema(comment *string, createPTR bool) schema.BulkRecordOperationWithOptions {
+	return schema.BulkRecordOperationWithOptions{
+		Comment:   comment,
+		CreatePTR: createPTR,
+		BulkRecordOperation: schema.BulkRecordOperation{
+			Action:      op.Action,
+			ID:          op.RecordID,
+			SetTTL:      op.SetTTL,
+			SetPriority: op.SetPriority,
+			SetDisabled: op.SetDisabled,
+			Name:        op.Name,
+			Type:        op.Type,
+			Content:     op.Content,
+			TTL:         op.TTL,
+			Priority:    op.Priority,
+			Disabled:    op.Disabled,
+		},
 	}
 }
 
-func (r *RecordClient) bulk(ctx context.Context, zoneID int, req any) (*BulkRecordsResult, *Response, error) {
+func (r *RecordClient) bulk(ctx context.Context, zoneID int, ops []schema.BulkRecordOperationWithOptions, opts BulkRecordsOpts) (*BulkRecordsResult, *Response, error) {
 	var result schema.BulkRecordsResponse
-	resp, err := r.client.post(ctx, fmt.Sprintf("zones/%d/records/bulk", zoneID), req, &result)
+	resp, err := r.postBulk(ctx, zoneID, ops, opts, &result)
 	if err != nil {
 		return nil, resp, err
 	}

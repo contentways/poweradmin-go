@@ -524,6 +524,42 @@ the new request fields and leave the new result fields empty.
 | `User.Groups`, `User.PermTemplName`                     | memberships and template name in user responses |
 | `GroupClient.DeleteWithOpts`, `GroupDeleteOpts.Confirm` | delete a group that still owns zones; without it 4.5 answers 409 (`IsConflict`) |
 
+## Bulk warnings and companion PTR records
+
+Use `Record.BulkWithResult` to read warnings for any batch. Set `CreatePTR`
+on individual A or AAAA creates to request a PTR in a writable reverse zone.
+The SDK rejects this flag on other operations before sending the batch.
+
+```go
+ops := []poweradmin.BulkRecordOperationWithOptions{{
+    BulkRecordOperation: poweradmin.BulkRecordOperation{
+        Action: "create", Name: "www", Type: "A", Content: "192.0.2.10", TTL: 300,
+    },
+    CreatePTR: true,
+    Comment:   new("Web server"),
+}}
+report, _, err := client.Record.BulkWithResult(ctx, zoneID, ops,
+    poweradmin.BulkRecordsOpts{Comment: "Provision web server"})
+if err != nil {
+    log.Fatal(err)
+}
+for _, warning := range report.Warnings {
+    log.Printf("Bulk warning: %s", warning)
+}
+```
+
+A missing reverse zone can leave the forward record in place. The server
+counts that create and includes a warning with the zero-based operation
+index. The SDK preserves all messages in server order and makes no follow-up
+writes. Poweradmin 4.3.0, 4.4.3 and 4.5.1 silently ignore bulk `create_ptr`
+and omit warnings. Verify the reverse record if its presence is required.
+
+`BulkWithResult` checks the total and per-action counts against the request.
+It returns a nil report and an error for incomplete or inconsistent results.
+An invalid response leaves the outcome uncertain. Check the records before
+retrying. The existing `Bulk`, `BulkWithOpts` and `BulkWithComments` methods
+still decode only the original result fields.
+
 ## Explicit zero values in bulk updates
 
 Since SDK v4.2.1, you can explicitly send zero values.
@@ -622,19 +658,23 @@ inconsistent totals and incomplete pages cause an error.
 ## Structured error responses
 
 Since SDK v4.2.1, `APIError.Data()` exposes structured error details.
-For a failed bulk request, Poweradmin can return per-operation diagnostics
-in `data.errors`. Keep treating the request as failed even if counters are
-present, as the transaction may have rolled back. Use the following in place
-of the error check after the bulk call above.
+For a failed bulk request, `APIError.BulkReport()` decodes the available
+counts, errors and warnings. It returns `(nil, nil)` when the server omitted
+the error data. The total includes any operations skipped after the failure.
+
+Poweradmin rolls back a local SQL transaction, including companion PTRs.
+With the PowerDNS API backend, earlier operations and their PTRs can persist.
+Check both zones before resubmitting a failed batch. To inspect the failure,
+replace the error check in the bulk example with the following code.
 
 ```go
 if apiErr, ok := errors.AsType[*poweradmin.APIError](err); ok {
-    var details struct{ Errors []string }
-    if data := apiErr.Data(); data != nil {
-        if decodeErr := json.Unmarshal(data, &details); decodeErr != nil {
-            log.Printf("Cannot decode bulk diagnostics: %v", decodeErr)
-        }
-        log.Printf("Operation errors: %d", len(details.Errors))
+    details, decodeErr := apiErr.BulkReport()
+    if decodeErr != nil {
+        log.Printf("Cannot decode bulk diagnostics: %v", decodeErr)
+    } else if details != nil {
+        log.Printf("Bulk operations: %d total, %d failed, %d warnings",
+            details.TotalOperations, details.Failed, len(details.Warnings))
     }
 }
 if err != nil {

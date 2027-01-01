@@ -24,7 +24,9 @@ type IRecordClient interface {
 	Update(ctx context.Context, zoneID int, recordID string, opts RecordUpdateOpts) (*Record, *Response, error)
 	// Delete deletes the [Record] with the given ID.
 	Delete(ctx context.Context, zoneID int, recordID string) (*Response, error)
-	// Bulk executes multiple record operations atomically against the given zone.
+	// Bulk executes multiple record operations against the given zone.
+	// Local SQL transactions roll back on failure. With the PowerDNS API backend,
+	// earlier writes may persist. Use [RecordClient.BulkWithResult] for warnings.
 	Bulk(ctx context.Context, zoneID int, ops []BulkRecordOperation) (*BulkRecordsResult, *Response, error)
 	// BulkWithOpts is [RecordClient.Bulk] with a change comment; see [BulkRecordsOpts].
 	BulkWithOpts(ctx context.Context, zoneID int, ops []BulkRecordOperation, opts BulkRecordsOpts) (*BulkRecordsResult, *Response, error)
