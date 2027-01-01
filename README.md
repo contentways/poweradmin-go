@@ -272,6 +272,73 @@ For a complete set of values at a given name and type, use
 `client.RRSet.Get(ctx, zone.ID, "www", "A")`. An RRSet upsert replaces the
 set, so include all values you want to keep.
 
+## Record comments
+
+Use the comment-aware methods on `client.Record` with Poweradmin servers
+that expose `comment` on API v2 records. They preserve the original v5
+record types and interfaces. `RecordWithComment` embeds `Record` and adds
+`Comment *string`. A nil pointer means the server returned null or omitted
+the field. Older servers, including 4.5.1, may accept a write and ignore
+the comment. Check the returned value if persistence matters.
+
+```go
+rec, _, err := client.Record.CreateWithComment(ctx, zoneID, poweradmin.RecordCreateOpts{
+    Name: "www.example.com", Type: "A", Content: "192.0.2.10", TTL: 300,
+}, "Primary web server")
+if err != nil {
+    log.Fatal(err)
+}
+
+updated, _, err := client.Record.UpdateWithComment(ctx, zoneID, rec.ID,
+    poweradmin.RecordUpdateOpts{}, new("Managed by operations"))
+if err != nil {
+    log.Fatal(err)
+}
+if updated.Comment != nil {
+    fmt.Println(*updated.Comment)
+}
+```
+
+On update, pass `nil` to preserve the stored comment, `new("")` to clear it,
+or a pointer to the replacement text. The server trims whitespace. Use the
+returned ID for subsequent calls because a rename can change it.
+
+Read one record with `GetByIDWithComment(ctx, zoneID, recordID)`. Use
+`ListWithComments` for one page or `AllWithComments` for all matching pages.
+Both accept `RecordListOptions`, including a case-insensitive comment filter.
+
+```go
+records, err := client.Record.AllWithComments(ctx, zoneID, poweradmin.RecordListOptions{
+    Comment: "operations",
+})
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Printf("Found %d records\\n", len(records))
+```
+
+For bulk changes, each create or update can set a stored comment. The
+top-level `BulkRecordsOpts.Comment` supplies the audit reason for the batch.
+Delete operations cannot set a stored comment.
+
+```go
+ops := []poweradmin.BulkRecordOperationWithComment{{
+    BulkRecordOperation: poweradmin.BulkRecordOperation{
+        Action: "update", RecordID: updated.ID,
+    },
+    Comment: new(""),
+}}
+_, _, err = client.Record.BulkWithComments(ctx, zoneID, ops,
+    poweradmin.BulkRecordsOpts{Comment: "Remove outdated ownership note"})
+if err != nil {
+    log.Fatal(err)
+}
+```
+
+The SQL backend supports per-record comments. The PowerDNS API backend
+shares one comment across the RRSet. When multiple operations set a comment
+on the same name and type, the last one wins.
+
 ## DNSSEC
 
 All DNSSEC endpoints, including `/zones/{id}/dnssec`, are new in Poweradmin

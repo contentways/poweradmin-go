@@ -51,3 +51,20 @@ func TestBulkRecordOperationJSON(t *testing.T) {
 		}
 	}
 }
+
+func TestBulkRecordOperationWithCommentJSON(t *testing.T) {
+	op := BulkRecordOperation{Action: "update", ID: "42", SetDisabled: true}
+	for _, tc := range []struct {
+		comment *string
+		want    string
+	}{
+		{nil, `{"action":"update","id":"42","disabled":false}`},
+		{new(""), `{"action":"update","id":"42","disabled":false,"comment":""}`},
+		{new("ops"), `{"action":"update","id":"42","disabled":false,"comment":"ops"}`},
+	} {
+		got, err := json.Marshal(BulkRecordOperationWithComment{BulkRecordOperation: op, Comment: tc.comment})
+		if err != nil || string(got) != tc.want {
+			t.Errorf("got %s, %v; want %s", got, err, tc.want)
+		}
+	}
+}
