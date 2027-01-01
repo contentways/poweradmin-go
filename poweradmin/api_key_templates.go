@@ -268,10 +268,15 @@ func (t APIKeyTemplateClient) Update(ctx context.Context, id int, o PermissionTe
 	if err != nil {
 		return nil, resp, err
 	}
+	return t.writeUpdate(ctx, old, o, req)
+}
+
+func (t APIKeyTemplateClient) writeUpdate(ctx context.Context, old *PermissionTemplate, o PermissionTemplateOpts, req map[string]any) (*PermissionTemplate, *Response, error) {
+	id := old.ID
 	if o.Permissions == nil {
 		o.Permissions = permissionIDs(old)
 	}
-	resp, err = t.request(ctx, http.MethodPut, fmt.Sprintf("%s/%d", templatePath, id), req, nil)
+	resp, err := t.request(ctx, http.MethodPut, fmt.Sprintf("%s/%d", templatePath, id), req, nil)
 	if err != nil {
 		return nil, resp, err
 	}
