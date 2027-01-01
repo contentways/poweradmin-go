@@ -9,7 +9,7 @@ import (
 // IGroupClient ...
 type IGroupClient interface {
 	// GetByName returns a single [Group] by name.
-	// Paginates the list endpoint and matches client-side.
+	// Searches by substring and verifies the exact name on each page.
 	GetByName(ctx context.Context, name string) (*Group, *Response, error)
 	// GetByID returns a single [Group] by ID.
 	GetByID(ctx context.Context, id int) (*Group, *Response, error)

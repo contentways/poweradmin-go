@@ -9,7 +9,7 @@ import (
 // IPermissionTemplateClient ...
 type IPermissionTemplateClient interface {
 	// GetByName returns a single [PermissionTemplate] by name.
-	// Falls back to a list scan since there is no dedicated by-name endpoint.
+	// Searches by substring and verifies the exact name on each page.
 	// Note: list responses do not include the full permission list — call
 	// [PermissionTemplateClient.GetByID] on the result to get permissions.
 	GetByName(ctx context.Context, name string) (*PermissionTemplate, *Response, error)

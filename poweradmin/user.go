@@ -97,24 +97,12 @@ type UserClient struct {
 // against servers that ignore the filter; there it falls back to paging
 // through all users.
 func (u *UserClient) GetByName(ctx context.Context, username string) (*User, *Response, error) {
-	opts := ListOpts{Page: 1, PerPage: 100}
-	for {
+	opts := ListOptions{}
+	return findOne(&opts, func() ([]*User, *Response, error) {
 		q := opts.values()
 		q.Set("username", username)
-		users, resp, err := u.list(ctx, q)
-		if err != nil {
-			return nil, resp, err
-		}
-		for _, user := range users {
-			if user.Username == username {
-				return user, resp, nil
-			}
-		}
-		if resp.Meta.Pagination == nil || resp.Meta.Pagination.Page >= resp.Meta.Pagination.LastPage {
-			return nil, resp, &APIError{StatusCode: 404, Message: fmt.Sprintf("user not found: %s", username)}
-		}
-		opts.Page++
-	}
+		return u.list(ctx, q)
+	}, func(item *User) bool { return item.Username == username }, "user", username)
 }
 
 // GetByID returns a single [User] by ID.
@@ -130,7 +118,7 @@ func (u *UserClient) GetByID(ctx context.Context, id int) (*User, *Response, err
 
 // List returns one page of [User]s.
 func (u *UserClient) List(ctx context.Context, opts ListOpts) ([]*User, *Response, error) {
-	return u.list(ctx, opts.values())
+	return u.ListWithOptions(ctx, opts.options())
 }
 
 func (u *UserClient) list(ctx context.Context, query url.Values) ([]*User, *Response, error) {
@@ -150,19 +138,7 @@ func (u *UserClient) list(ctx context.Context, query url.Values) ([]*User, *Resp
 
 // All returns all [User]s across all pages.
 func (u *UserClient) All(ctx context.Context) ([]*User, error) {
-	var all []*User
-	opts := ListOpts{Page: 1, PerPage: 100}
-	for {
-		users, resp, err := u.List(ctx, opts)
-		if err != nil {
-			return nil, err
-		}
-		all = append(all, users...)
-		if resp.Meta.Pagination == nil || resp.Meta.Pagination.Page >= resp.Meta.Pagination.LastPage {
-			return all, nil
-		}
-		opts.Page++
-	}
+	return u.AllWithOptions(ctx, ListOptions{})
 }
 
 // Create creates a new [User] and returns the new ID.

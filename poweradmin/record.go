@@ -116,39 +116,12 @@ type RecordListOpts struct {
 // List returns one page of [Record]s for the given zone.
 // Use [RecordListOpts] with Type set to filter by record type.
 func (r *RecordClient) List(ctx context.Context, zoneID int, opts RecordListOpts) ([]*Record, *Response, error) {
-	v := opts.values()
-	if opts.Type != "" {
-		v.Set("type", opts.Type)
-	}
-	path := appendQuery(fmt.Sprintf("zones/%d/records", zoneID), v)
-	var result schema.RecordListResponse
-	resp, err := r.client.get(ctx, path, &result)
-	if err != nil {
-		return nil, resp, err
-	}
-	records := make([]*Record, len(result.Records))
-	for i, s := range result.Records {
-		rec := RecordFromSchema(s)
-		records[i] = &rec
-	}
-	return records, resp, nil
+	return r.ListWithOptions(ctx, zoneID, RecordListOptions{ListOptions: opts.options(), Type: opts.Type})
 }
 
 // All returns all [Record]s in a zone across all pages.
 func (r *RecordClient) All(ctx context.Context, zoneID int) ([]*Record, error) {
-	var all []*Record
-	opts := RecordListOpts{ListOpts: ListOpts{Page: 1, PerPage: 100}}
-	for {
-		records, resp, err := r.List(ctx, zoneID, opts)
-		if err != nil {
-			return nil, err
-		}
-		all = append(all, records...)
-		if resp.Meta.Pagination == nil || resp.Meta.Pagination.Page >= resp.Meta.Pagination.LastPage {
-			return all, nil
-		}
-		opts.Page++
-	}
+	return r.AllWithOptions(ctx, zoneID, RecordListOptions{})
 }
 
 // Create creates a new [Record] in the given zone and returns the new ID.
