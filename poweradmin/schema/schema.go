@@ -263,7 +263,7 @@ type BulkRecordOperation struct {
 
 // MarshalJSON distinguishes explicit zero values from omitted update fields.
 func (op BulkRecordOperation) MarshalJSON() ([]byte, error) {
-	return op.marshalJSON(nil)
+	return op.marshalJSON(nil, false)
 }
 
 // BulkRecordOperationWithComment adds a stored record comment to a create or update.
@@ -274,18 +274,31 @@ type BulkRecordOperationWithComment struct {
 
 // MarshalJSON preserves both explicit zero values and an explicit empty comment.
 func (op BulkRecordOperationWithComment) MarshalJSON() ([]byte, error) {
-	return op.marshalJSON(op.Comment)
+	return op.marshalJSON(op.Comment, false)
 }
 
-func (op BulkRecordOperation) marshalJSON(comment *string) ([]byte, error) {
+// BulkRecordOperationWithOptions adds per-record comments and companion PTR requests.
+type BulkRecordOperationWithOptions struct {
+	BulkRecordOperation
+	Comment   *string `json:"comment,omitempty"`
+	CreatePTR bool    `json:"create_ptr,omitempty"`
+}
+
+// MarshalJSON preserves the bulk operation's explicit zero values.
+func (op BulkRecordOperationWithOptions) MarshalJSON() ([]byte, error) {
+	return op.marshalJSON(op.Comment, op.CreatePTR)
+}
+
+func (op BulkRecordOperation) marshalJSON(comment *string, createPTR bool) ([]byte, error) {
 	type fields BulkRecordOperation
 	wire := struct {
 		fields
-		TTL      *int    `json:"ttl,omitempty"`
-		Priority *int    `json:"priority,omitempty"`
-		Disabled *bool   `json:"disabled,omitempty"`
-		Comment  *string `json:"comment,omitempty"`
-	}{fields: fields(op), Comment: comment}
+		TTL       *int    `json:"ttl,omitempty"`
+		Priority  *int    `json:"priority,omitempty"`
+		Disabled  *bool   `json:"disabled,omitempty"`
+		Comment   *string `json:"comment,omitempty"`
+		CreatePTR bool    `json:"create_ptr,omitempty"`
+	}{fields: fields(op), Comment: comment, CreatePTR: createPTR}
 	if op.SetTTL || op.TTL != 0 {
 		wire.TTL = &op.TTL
 	}

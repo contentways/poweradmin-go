@@ -68,3 +68,19 @@ func TestBulkRecordOperationWithCommentJSON(t *testing.T) {
 		}
 	}
 }
+
+func TestBulkRecordOperationWithOptionsJSON(t *testing.T) {
+	op := BulkRecordOperation{Action: "create", Type: "AAAA", SetDisabled: true}
+	for _, tc := range []struct {
+		ptr  bool
+		want string
+	}{
+		{false, `{"action":"create","type":"AAAA","disabled":false,"comment":"ops"}`},
+		{true, `{"action":"create","type":"AAAA","disabled":false,"comment":"ops","create_ptr":true}`},
+	} {
+		got, err := json.Marshal(BulkRecordOperationWithOptions{BulkRecordOperation: op, Comment: new("ops"), CreatePTR: tc.ptr})
+		if err != nil || string(got) != tc.want {
+			t.Errorf("got %s, %v; want %s", got, err, tc.want)
+		}
+	}
+}

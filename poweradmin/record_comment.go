@@ -126,16 +126,12 @@ func (r *RecordClient) AllWithComments(ctx context.Context, zoneID int, opts Rec
 // BulkWithComments stores per-operation comments independently of the
 // audit reason in opts.Comment. Delete operations cannot set a comment.
 func (r *RecordClient) BulkWithComments(ctx context.Context, zoneID int, ops []BulkRecordOperationWithComment, opts BulkRecordsOpts) (*BulkRecordsResult, *Response, error) {
-	operations := make([]schema.BulkRecordOperationWithComment, len(ops))
+	operations := make([]schema.BulkRecordOperationWithOptions, len(ops))
 	for i, op := range ops {
-		if op.Comment != nil && op.Action == "delete" {
-			return nil, nil, fmt.Errorf("poweradmin: delete operation %d cannot set a record comment", i)
+		if err := validateBulkComment(i, op.Action, op.Comment); err != nil {
+			return nil, nil, err
 		}
-		operations[i] = schema.BulkRecordOperationWithComment{BulkRecordOperation: op.toSchema(), Comment: op.Comment}
+		operations[i] = op.toSchema(op.Comment, false)
 	}
-	req := struct {
-		Operations []schema.BulkRecordOperationWithComment `json:"operations"`
-		Comment    string                                  `json:"comment,omitempty"`
-	}{Operations: operations, Comment: opts.Comment}
-	return r.bulk(ctx, zoneID, req)
+	return r.bulk(ctx, zoneID, operations, opts)
 }
