@@ -63,3 +63,14 @@ tool ifacemaker \
 # Generate the public functions first so goverter can load the SDK from scratch.
 tool gowrap gen -g -p . -i converter -t ./schema.tmpl -o zz_schema.go
 tool goverter gen .
+
+# Keep the module license visible when generated files are copied separately.
+for file in zz_*_client_iface.go zz_schema.go zz_schema_converter.go; do
+    if ! grep -q '^// SPDX-License-Identifier:' "$file"; then
+        {
+            printf '%s\n' '// SPDX-License-Identifier: Apache-2.0'
+            cat "$file"
+        } > "$file.tmp"
+        mv "$file.tmp" "$file"
+    fi
+done

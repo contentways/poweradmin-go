@@ -155,6 +155,10 @@ func (z *ZoneClient) list(ctx context.Context, query url.Values) ([]*Zone, *Resp
 	if err != nil {
 		return nil, resp, err
 	}
+	// An absent collection cannot establish that a name is available.
+	if query.Has("name") && result.Zones == nil {
+		return nil, resp, fmt.Errorf("poweradmin: missing zones in lookup response")
+	}
 	zones := make([]*Zone, len(result.Zones))
 	for i, s := range result.Zones {
 		zone := ZoneFromSchema(s)
