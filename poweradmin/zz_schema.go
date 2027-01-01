@@ -69,6 +69,11 @@ func userGroupsFromSchema(s []schema.UserGroup) []UserGroup {
 	return (&schemaConverter{}).UserGroupsFromSchema(s)
 }
 
+// ZoneCreateResultFromSchema converts schema.ZoneCreateResultResponse to ZoneCreateResult.
+func ZoneCreateResultFromSchema(s schema.ZoneCreateResultResponse) ZoneCreateResult {
+	return (&schemaConverter{}).ZoneCreateResultFromSchema(s)
+}
+
 // ZoneDNSSECFromSchema converts schema.ZoneDNSSECResponse to ZoneDNSSEC.
 func ZoneDNSSECFromSchema(s schema.ZoneDNSSECResponse) ZoneDNSSEC {
 	return (&schemaConverter{}).ZoneDNSSECFromSchema(s)

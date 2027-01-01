@@ -174,6 +174,16 @@ func (c *schemaConverter) UserGroupsFromSchema(source []schema.UserGroup) []User
 	}
 	return poweradminUserGroupList
 }
+func (c *schemaConverter) ZoneCreateResultFromSchema(source schema.ZoneCreateResultResponse) ZoneCreateResult {
+	var poweradminZoneCreateResult ZoneCreateResult
+	poweradminZoneCreateResult.ZoneID = source.ZoneID
+	if source.DNSSEC != nil {
+		poweradminZoneSigningOutcome := ZoneSigningOutcome(*source.DNSSEC)
+		poweradminZoneCreateResult.DNSSEC = &poweradminZoneSigningOutcome
+	}
+	poweradminZoneCreateResult.ShadowedRecords = c.pSchemaShadowedRecordsToPPoweradminShadowedRecords(source.ShadowedRecords)
+	return poweradminZoneCreateResult
+}
 func (c *schemaConverter) ZoneDNSSECFromSchema(source schema.ZoneDNSSECResponse) ZoneDNSSEC {
 	var poweradminZoneDNSSEC ZoneDNSSEC
 	poweradminZoneDNSSEC.Enabled = source.Enabled
@@ -230,6 +240,21 @@ func (c *schemaConverter) ZoneToSchema(source Zone) schema.Zone {
 	schemaZone.CreatedAt = source.CreatedAt
 	return schemaZone
 }
+func (c *schemaConverter) pSchemaShadowedRecordsToPPoweradminShadowedRecords(source *schema.ShadowedRecords) *ShadowedRecords {
+	var pPoweradminShadowedRecords *ShadowedRecords
+	if source != nil {
+		var poweradminShadowedRecords ShadowedRecords
+		poweradminShadowedRecords.ParentZone = (*source).ParentZone
+		if (*source).Records != nil {
+			poweradminShadowedRecords.Records = make([]ShadowedRecord, len((*source).Records))
+			for i := 0; i < len((*source).Records); i++ {
+				poweradminShadowedRecords.Records[i] = c.schemaShadowedRecordToPoweradminShadowedRecord((*source).Records[i])
+			}
+		}
+		pPoweradminShadowedRecords = &poweradminShadowedRecords
+	}
+	return pPoweradminShadowedRecords
+}
 func (c *schemaConverter) schemaDSRecordToPoweradminDSRecord(source schema.DSRecord) DSRecord {
 	var poweradminDSRecord DSRecord
 	poweradminDSRecord.KeyTag = source.KeyTag
@@ -244,6 +269,12 @@ func (c *schemaConverter) schemaRRSetRecordToPoweradminRRSetRecord(source schema
 	poweradminRRSetRecord.Priority = source.Priority
 	poweradminRRSetRecord.Disabled = source.Disabled
 	return poweradminRRSetRecord
+}
+func (c *schemaConverter) schemaShadowedRecordToPoweradminShadowedRecord(source schema.ShadowedRecord) ShadowedRecord {
+	var poweradminShadowedRecord ShadowedRecord
+	poweradminShadowedRecord.Name = source.Name
+	poweradminShadowedRecord.Type = source.Type
+	return poweradminShadowedRecord
 }
 func (c *schemaConverter) schemaSlaveStatusToPoweradminSlaveStatus(source schema.SlaveStatus) SlaveStatus {
 	var poweradminSlaveStatus SlaveStatus

@@ -104,6 +104,24 @@ type ZoneCreateResponse struct {
 	ZoneID int `json:"zone_id"`
 }
 
+// ZoneCreateResultResponse preserves optional fields without changing the
+// layout of the original ZoneCreateResponse.
+type ZoneCreateResultResponse struct {
+	ZoneID          int              `json:"zone_id"`
+	DNSSEC          *string          `json:"dnssec,omitempty"`
+	ShadowedRecords *ShadowedRecords `json:"shadowed_records,omitempty"`
+}
+
+type ShadowedRecords struct {
+	ParentZone string           `json:"parent_zone"`
+	Records    []ShadowedRecord `json:"records"`
+}
+
+type ShadowedRecord struct {
+	Name string `json:"name"`
+	Type string `json:"type"`
+}
+
 // ZoneUpdateRequest is sent via PUT /v2/zones/{id}. The server only reads
 // name, type, master (singular, unlike the "masters" field it returns) and
 // description. The account cannot be changed after creation.
