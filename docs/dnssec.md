@@ -48,7 +48,7 @@ secondary and consumer zones.
 
 ### Importing a DNSSEC key
 
-**SDK Unreleased** · [Requirements](compatibility.md#feature-availability)
+**SDK v5.1.0** · [Requirements](compatibility.md#feature-availability)
 
 On servers supporting `POST /zones/{id}/dnssec/keys/import`, use an
 ISC/BIND private key read from a trusted source. PowerDNS determines the
@@ -76,7 +76,7 @@ Imports require HTTPS by default. For local tests with disposable keys,
 such as `127.0.0.1` or `[::1]`. Use a trusted endpoint and transport.
 Custom transports have access to the request body.
 
-**Unreleased** methods disable retries, redirects and SDK debug logging during import.
+SDK v5.1.0 disables retries, redirects and SDK debug logging during import.
 It omits private material from formatted options and strips the request
 body and headers from the returned request copy. Errors retain the HTTP
 status with a fixed message instead of the server's error text and data.

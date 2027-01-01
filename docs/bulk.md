@@ -4,7 +4,7 @@
 
 ## Bulk warnings and companion PTR records
 
-**SDK Unreleased** · [Requirements](compatibility.md#feature-availability)
+**SDK v5.1.0** · [Requirements](compatibility.md#feature-availability)
 
 Use `Record.BulkWithResult` to read warnings for any batch. Set `CreatePTR`
 on individual A or AAAA creates to request a PTR in a writable reverse zone.
@@ -42,7 +42,7 @@ still decode only the original result fields.
 
 ## Preview bulk record changes
 
-**SDK Unreleased** · [Requirements](compatibility.md#feature-availability)
+**SDK v5.1.0** · [Requirements](compatibility.md#feature-availability)
 
 Use `Record.BulkDryRun` with the same operations and audit reason as
 `BulkWithResult`. Only use it when **every replica** supports bulk
@@ -111,7 +111,7 @@ to keyed fields when upgrading.
 
 ## Structured error responses
 
-**SDK v5.0.0** for `Data()` · **Unreleased** for `BulkReport()`
+**SDK v5.0.0** for `Data()` · **v5.1.0** for `BulkReport()`
 
 Since SDK v4.2.1, `APIError.Data()` exposes structured error details.
 The helper `APIError.BulkReport()` decodes the available

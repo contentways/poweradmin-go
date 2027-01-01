@@ -4,7 +4,7 @@
 
 ## API key management
 
-**SDK Unreleased** · [Requirements](compatibility.md#feature-availability)
+**SDK v5.1.0** · [Requirements](compatibility.md#feature-availability)
 
 Use an HTTPS base URL for all `client.APIKey` methods. `List(ctx)` returns
 all manageable keys in one response. `GetByID(ctx, keyID)` returns metadata.
@@ -51,7 +51,7 @@ output for these calls. Protect logs from custom transports and proxies.
 
 ### API key scopes
 
-**SDK Unreleased** · [Requirements](compatibility.md#feature-availability)
+**SDK v5.1.0** · [Requirements](compatibility.md#feature-availability)
 
 `key.Scope()` copies the zone IDs, operation list and read-only flag of an
 active key from the lifecycle response. Check its boolean result before
@@ -101,7 +101,7 @@ record operation alone does not grant access to companion PTR writes.
 
 ### Dedicated API key permission templates
 
-**SDK Unreleased** · [Requirements](compatibility.md#feature-availability)
+**SDK v5.1.0** · [Requirements](compatibility.md#feature-availability)
 
 Use `client.APIKey.PermissionTemplates()` on HTTPS deployments supporting
 [API key templates](https://github.com/poweradmin/poweradmin/pull/2090).

@@ -21,13 +21,13 @@ request fields or return HTTP 404 for an unavailable endpoint. See the
 | [`client.DNSSEC`](dnssec.md) | `/v2/zones/{id}/dnssec/...` (4.5+) | v5.0.0 |
 | [`client.Server`](#server-status) | `/v2/server/status` (4.5+) | v5.0.0 |
 | [`client.DynamicDNS`](zones.md#dynamic-dns) | `/v2/dynamic-dns` (4.5+) | v5.0.0 |
-| [`client.Capabilities`](#discovering-api-capabilities) | `/v2/capabilities` | Unreleased |
-| [`client.ChangeRequest`](changes.md#change-requests) | `/v2/change-requests`, `/v2/zones/{id}/change-requests` | Unreleased |
-| [`client.Audit`](changes.md#audit-log) | `/v2/audit/changes` | Unreleased |
-| [`client.Zone.Notify`](zones.md#zone-transfers) | `/v2/zones/{id}/notify` | Unreleased |
-| [`client.Zone.Retrieve`](zones.md#zone-transfers) | `/v2/zones/{id}/retrieve` | Unreleased |
-| [`client.APIKey`](api-keys.md) | `/v2/api-keys` | Unreleased |
-| [`client.APIKey.PermissionTemplates()`](api-keys.md#dedicated-api-key-permission-templates) | `/v2/permission-templates` (list with `type=api_key`) | Unreleased |
+| [`client.Capabilities`](#discovering-api-capabilities) | `/v2/capabilities` | v5.1.0 |
+| [`client.ChangeRequest`](changes.md#change-requests) | `/v2/change-requests`, `/v2/zones/{id}/change-requests` | v5.1.0 |
+| [`client.Audit`](changes.md#audit-log) | `/v2/audit/changes` | v5.1.0 |
+| [`client.Zone.Notify`](zones.md#zone-transfers) | `/v2/zones/{id}/notify` | v5.1.0 |
+| [`client.Zone.Retrieve`](zones.md#zone-transfers) | `/v2/zones/{id}/retrieve` | v5.1.0 |
+| [`client.APIKey`](api-keys.md) | `/v2/api-keys` | v5.1.0 |
+| [`client.APIKey.PermissionTemplates()`](api-keys.md#dedicated-api-key-permission-templates) | `/v2/permission-templates` (list with `type=api_key`) | v5.1.0 |
 
 Check server support before using
 [change history](https://github.com/poweradmin/poweradmin/pull/2093),
@@ -37,7 +37,7 @@ The SDK calls these endpoints only when you use the corresponding methods.
 
 ## Discovering API capabilities
 
-**SDK Unreleased** · [Requirements](compatibility.md#feature-availability)
+**SDK v5.1.0** · [Requirements](compatibility.md#feature-availability)
 
 [Capability discovery](https://github.com/poweradmin/poweradmin/pull/2088)
 is opt-in. Each call fetches a fresh response using the current credentials.
@@ -93,17 +93,24 @@ fails with 403.
 For monitoring, consider a client without `WithRetry`: the call is a GET, so
 a 503 would otherwise be retried before it is reported.
 
+## Single-record PTR creation
+
+**SDK v5.0.0** · Poweradmin 4.3.0+
+
+Single-record creation already supports `CreatePTR` and returns
+`Record.PTRCreated` on Poweradmin 4.3.0. Use `Record.CreateWithResult` to
+inspect it. Updating a companion PTR requires 4.5. See the separate
+[bulk PTR requirements](bulk.md#bulk-warnings-and-companion-ptr-records).
+
 ## Poweradmin 4.5 additions
 
 **SDK v5.0.0** · Poweradmin 4.5+
 
-Poweradmin 4.5 added these options. Older servers ignore
-the new request fields and leave the new result fields empty.
+Older servers can ignore the following options or omit their results.
 
 | SDK | Purpose |
 | ------------------------------------------------------- | ------- |
 | `ZoneCreateOpts.SOAEditAPI` | SOA-EDIT-API policy of a new zone (`SOAEditAPIOff` disables it) |
-| `RecordClient.CreateWithResult`, `Record.PTRCreated` | stored record and whether `CreatePTR` created a PTR record |
 | `RecordUpdateOpts.UpdatePTR`, `Record.PTRUpdated` | keep the PTR record in sync when an A/AAAA record changes |
 | `RecordClient.BulkWithOpts`, `BulkRecordsOpts.Comment` | change reason; required when the server sets `logging.require_change_comment` |
 | `UserCreateOpts.GroupIDs`, `GroupNames` | add a new user to groups (needs `user_is_ueberuser`) |
