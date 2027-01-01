@@ -39,6 +39,10 @@ type BulkRecordsReport struct {
 // Earlier writes can persist on the PowerDNS API backend. Check the records
 // before retrying a failed batch or one with an invalid response.
 func (r *RecordClient) BulkWithResult(ctx context.Context, zoneID int, ops []BulkRecordOperationWithOptions, opts BulkRecordsOpts) (*BulkRecordsReport, *Response, error) {
+	return r.bulkWithResult(ctx, zoneID, ops, opts, false)
+}
+
+func (r *RecordClient) bulkWithResult(ctx context.Context, zoneID int, ops []BulkRecordOperationWithOptions, opts BulkRecordsOpts, dryRun bool) (*BulkRecordsReport, *Response, error) {
 	operations := make([]schema.BulkRecordOperationWithOptions, len(ops))
 	var created, updated, deleted int
 	for i, op := range ops {
@@ -65,17 +69,29 @@ func (r *RecordClient) BulkWithResult(ctx context.Context, zoneID int, ops []Bul
 		operations[i] = op.toSchema(op.Comment, op.CreatePTR)
 	}
 	var data bulkReportData
-	resp, err := r.postBulk(ctx, zoneID, operations, opts, &data)
+	var resp *Response
+	var err error
+	if dryRun {
+		resp, err = r.previewBulk(ctx, zoneID, operations, opts, &data)
+	} else {
+		resp, err = r.postBulk(ctx, zoneID, operations, opts, &data)
+	}
 	if err != nil {
 		return nil, resp, err
+	}
+	if !dryRun && data.isDryRun() {
+		return nil, resp, errors.New("poweradmin: server reported a dry run for a write request")
 	}
 	report, err := data.report()
-	if err != nil {
-		return nil, resp, err
+	if err == nil && (report.TotalOperations != len(ops) || report.Failed != 0 || len(report.Errors) > 0 ||
+		report.Created != created || report.Updated != updated || report.Deleted != deleted) {
+		err = errors.New("poweradmin: bulk response does not match requested operations")
 	}
-	if report.TotalOperations != len(ops) || report.Failed != 0 || len(report.Errors) > 0 ||
-		report.Created != created || report.Updated != updated || report.Deleted != deleted {
-		return nil, resp, errors.New("poweradmin: bulk response does not match requested operations")
+	if err != nil {
+		if dryRun {
+			err = fmt.Errorf("%w: %w", ErrBulkDryRunUnconfirmed, err)
+		}
+		return nil, resp, err
 	}
 	return report, resp, nil
 }
@@ -87,25 +103,27 @@ func validateBulkComment(index int, action string, comment *string) error {
 	return nil
 }
 
-// All bulk entry points send the same wire format. Legacy callers decode
-// only the original counts, ignoring new diagnostics of any shape.
+type bulkRequest struct {
+	Operations []schema.BulkRecordOperationWithOptions `json:"operations"`
+	Comment    string                                  `json:"comment,omitempty"`
+	DryRun     bool                                    `json:"dry_run,omitempty"`
+}
+
 func (r *RecordClient) postBulk(ctx context.Context, zoneID int, ops []schema.BulkRecordOperationWithOptions, opts BulkRecordsOpts, result any) (*Response, error) {
-	req := struct {
-		Operations []schema.BulkRecordOperationWithOptions `json:"operations"`
-		Comment    string                                  `json:"comment,omitempty"`
-	}{Operations: ops, Comment: opts.Comment}
+	req := bulkRequest{Operations: ops, Comment: opts.Comment}
 	return r.client.post(ctx, fmt.Sprintf("zones/%d/records/bulk", zoneID), req, result)
 }
 
 // Pointers distinguish missing or null counters from explicit zeroes.
 type bulkReportData struct {
-	Total    *int     `json:"total_operations"`
-	Created  *int     `json:"created"`
-	Updated  *int     `json:"updated"`
-	Deleted  *int     `json:"deleted"`
-	Failed   *int     `json:"failed"`
-	Errors   []string `json:"errors"`
-	Warnings []string `json:"warnings"`
+	DryRun   json.RawMessage `json:"dry_run"`
+	Total    *int            `json:"total_operations"`
+	Created  *int            `json:"created"`
+	Updated  *int            `json:"updated"`
+	Deleted  *int            `json:"deleted"`
+	Failed   *int            `json:"failed"`
+	Errors   []string        `json:"errors"`
+	Warnings []string        `json:"warnings"`
 }
 
 func (d bulkReportData) report() (*BulkRecordsReport, error) {
