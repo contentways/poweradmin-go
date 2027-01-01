@@ -153,10 +153,11 @@ By contributing, you agree that your contributions will be licensed under the sa
 
 Link new topics from the [documentation index](docs/README.md) and add a
 row to the [compatibility matrix](docs/compatibility.md#feature-availability).
-Mark features on `main` as **Unreleased** until a published SDK tag includes
-them. When updating the labels, verify the examples against that tag and
-keep the Poweradmin requirements separate. Document breaking changes in
-the [upgrade guides](docs/upgrading/README.md).
+Use **Unreleased** for changes without a target version. When preparing a
+release, label additions with the target SDK version and explain how to
+test the candidate before the tag exists. Verify examples against the tag
+after publication. Keep the Poweradmin requirements separate.
+Document breaking changes in the [upgrade guides](docs/upgrading/README.md).
 
 ## Release workflow
 

@@ -2,9 +2,10 @@
 
 [Install the SDK](../README.md#installation) · [Run the quickstart](../README.md#quickstart) · [Upgrade an application](upgrading/README.md)
 
-Check [SDK and server compatibility](compatibility.md) first. **v5.0.0**
-marks functionality available in the published SDK. **Unreleased** examples
-require a [development checkout](../CONTRIBUTING.md#testing-unreleased-changes).
+**v5.0.0** marks the baseline. **v5.1.0** marks additions covered by the
+[minor upgrade guide](upgrading/v5.0-to-v5.1.md). Check the
+[server matrix](compatibility.md#feature-availability) before enabling a
+feature. Some methods target [pending server changes](compatibility.md#pending-server-features).
 
 Examples build on the quickstart's `client` and `ctx`. Supply IDs from your
 own instance and run mutation examples in a test zone. Confirm

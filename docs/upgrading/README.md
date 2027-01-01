@@ -9,7 +9,10 @@
 | v3 | v4.2.1 | [Update options, deletion calls and mocks](v3-to-v4.md) |
 | v4 | v5.0.0 | [Migrate resource clients and test doubles](v4-to-v5.md) |
 | v3 | v5.0.0 | Complete [v3 to v4](v3-to-v4.md), test, then follow [v4 to v5](v4-to-v5.md) |
-| v5.0.0 | Unreleased | [Test a local checkout](../../CONTRIBUTING.md#testing-unreleased-changes) with the same v5 import path |
+| v5.0.0 | v5.1.0 | [Update the dependency and check server support](v5.0-to-v5.1.md) |
+
+Coming from v3 or v4? Complete the major upgrades above, then follow
+[v5.0.0 to v5.1.0](v5.0-to-v5.1.md).
 
 ## Migration checklist
 

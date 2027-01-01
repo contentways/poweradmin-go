@@ -18,7 +18,9 @@ go get github.com/contentways/poweradmin-go/v5/poweradmin@latest
 ```
 
 Starting a new project? Run `go mod init example.com/dns-client` first.
-To use a local checkout, see [Testing unreleased changes](CONTRIBUTING.md#testing-unreleased-changes).
+If [v5.1.0](https://github.com/contentways/poweradmin-go/pull/43) is not
+tagged yet, `@latest` will install an earlier release. To try the new
+features before publication, [use a local checkout](CONTRIBUTING.md#testing-unreleased-changes).
 
 ## Quickstart
 
@@ -80,16 +82,20 @@ or [DNSSEC](docs/dnssec.md).
 
 ## Version compatibility
 
-The quickstart works with **v5.0.0**. Sections marked **Unreleased** use the
-development branch. Check the [SDK and Poweradmin version matrix](docs/compatibility.md)
-before choosing a feature. Older servers can apply writes even when
-`dry_run` is set. Verify [preview support](docs/compatibility.md#before-a-dry-run)
-on every replica.
+The quickstart works with v5.0.0 and v5.1.0. You can enable
+[Prometheus metrics](docs/client.md#prometheus-metrics) with v5.1.0
+without upgrading Poweradmin. For server features, check the
+[compatibility matrix](docs/compatibility.md#feature-availability)
+and [pending API changes](docs/compatibility.md#pending-server-features).
+
+Older servers can apply writes even when `dry_run` is set. Verify
+[preview support](docs/compatibility.md#before-a-dry-run) on every replica.
 
 ## Upgrading
 
-Choose [v3 to v4](docs/upgrading/v3-to-v4.md) or [v4 to v5](docs/upgrading/v4-to-v5.md).
-For a multi-version migration, follow the [upgrade checklist](docs/upgrading/README.md).
+- [v5.0.0 to v5.1.0](docs/upgrading/v5.0-to-v5.1.md) keeps the same import path.
+- For [v3 to v4](docs/upgrading/v3-to-v4.md) or [v4 to v5](docs/upgrading/v4-to-v5.md),
+  follow the [upgrade checklist](docs/upgrading/README.md).
 
 ## License
 

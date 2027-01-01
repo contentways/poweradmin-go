@@ -4,7 +4,7 @@
 
 ## Pagination
 
-**SDK Unreleased** · [Requirements](compatibility.md#feature-availability)
+**SDK v5.1.0** · [Requirements](compatibility.md#feature-availability)
 
 Use `ListOptions.Query` for a case-insensitive substring search (`q`) and
 `Sort` for comma-separated fields with optional `:asc` or `:desc` directions.

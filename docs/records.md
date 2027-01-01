@@ -29,7 +29,10 @@ set, so include all values you want to keep.
 
 ## Checked RRSet operations
 
-**SDK Unreleased** · Poweradmin API v2
+**SDK v5.1.0** · [Requirements](compatibility.md#feature-availability)
+
+Checked calls work with the existing RRSet API. The conditional write in
+the example also requires [server-side version checks](#conditional-record-and-rrset-writes).
 
 Use `sets := client.RRSet.Checked()` to validate complete RRSet responses
 and disable HTTP redirects and SDK retries for these calls. Existing methods
@@ -39,7 +42,7 @@ relative names. Lists distinguish an empty array from a missing collection.
 
 ```go
 sets := client.RRSet.Checked()
-set, resp, err := sets.Get(ctx, zone.ID, "www", "A")
+set, resp, err := sets.Get(ctx, zoneID, "www", "A")
 if err != nil {
     log.Fatal(err)
 }
@@ -47,7 +50,7 @@ tag := resp.RRSetETag()
 if tag == "" {
     log.Fatal("server did not supply a version")
 }
-_, err = sets.IfMatch(tag).Upsert(ctx, zone.ID, poweradmin.RRSetUpsertOpts{
+_, err = sets.IfMatch(tag).Upsert(ctx, zoneID, poweradmin.RRSetUpsertOpts{
     Name: set.Name, Type: set.Type, TTL: 300, Records: set.Records,
 })
 if err != nil {
@@ -62,7 +65,7 @@ version can be detected with `poweradmin.IsPreconditionFailed(err)`.
 
 ## Record comments
 
-**SDK Unreleased** · [Requirements](compatibility.md#feature-availability)
+**SDK v5.1.0** · [Requirements](compatibility.md#feature-availability)
 
 Use the comment-aware methods on `client.Record` with Poweradmin servers
 that expose `comment` on API v2 records. They preserve the original v5
@@ -120,11 +123,11 @@ Delete operations cannot set a stored comment.
 ```go
 ops := []poweradmin.BulkRecordOperationWithComment{{
     BulkRecordOperation: poweradmin.BulkRecordOperation{
-        Action: "update", RecordID: updated.ID,
+        Action: "update", RecordID: recordID,
     },
     Comment: new(""),
 }}
-_, _, err = client.Record.BulkWithComments(ctx, zoneID, ops,
+_, _, err := client.Record.BulkWithComments(ctx, zoneID, ops,
     poweradmin.BulkRecordsOpts{Comment: "Remove outdated ownership note"})
 if err != nil {
     log.Fatal(err)
@@ -137,7 +140,7 @@ on the same name and type, the last one wins.
 
 ## Conditional record and RRSet writes
 
-**SDK Unreleased** · [Requirements](compatibility.md#feature-availability)
+**SDK v5.1.0** · [Requirements](compatibility.md#feature-availability)
 
 On servers with [RRSet version support](https://github.com/poweradmin/poweradmin/pull/2076),
 each record shares a quoted ETag with its entire RRSet. Save the tag from
@@ -192,7 +195,7 @@ are outside the version. Renames check only the original RRSet.
 
 ## Previewing an RRSet replacement
 
-**SDK Unreleased** · [Requirements](compatibility.md#feature-availability)
+**SDK v5.1.0** · [Requirements](compatibility.md#feature-availability)
 
 `RRSet.DryRun` previews the same full set you would pass to `RRSet.Upsert`.
 Use it only when **every replica** supports

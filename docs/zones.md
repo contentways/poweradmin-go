@@ -4,7 +4,7 @@
 
 ## Zone creation results
 
-**SDK Unreleased** · [Requirements](compatibility.md#feature-availability)
+**SDK v5.1.0** · [Requirements](compatibility.md#feature-availability)
 
 Use `Zone.CreateWithResult` to see the signing outcome and records hidden
 by a new child zone. It sends the same request as `Zone.Create`, which
@@ -44,7 +44,7 @@ parent. Both optional fields can be absent on older releases.
 
 ## Zone transfers
 
-**SDK Unreleased** · [Requirements](compatibility.md#feature-availability)
+**SDK v5.1.0** · [Requirements](compatibility.md#feature-availability)
 
 `client.Zone.Notify(ctx, primaryID)` asks PowerDNS to notify secondaries
 of a primary or producer zone. `client.Zone.Retrieve(ctx, secondaryID)`

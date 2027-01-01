@@ -4,7 +4,7 @@
 
 ## Change requests
 
-**SDK Unreleased** · [Requirements](compatibility.md#feature-availability)
+**SDK v5.1.0** · [Requirements](compatibility.md#feature-availability)
 
 When Poweradmin has `approval.enabled` set, file record changes for review
 without applying them. A disabled approval workflow can return HTTP 404.
@@ -53,7 +53,7 @@ may show an approved request while the backend write is still in progress.
 
 ## Audit log
 
-**SDK Unreleased** · [Requirements](compatibility.md#feature-availability)
+**SDK v5.1.0** · [Requirements](compatibility.md#feature-availability)
 
 Administrators can query record and zone changes with `Audit.List` for one
 page or `Audit.All` for every matching page. A zone-restricted key cannot

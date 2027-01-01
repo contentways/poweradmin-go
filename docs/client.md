@@ -34,7 +34,7 @@ poweradmin.WithBasicAuth(os.Getenv("POWERADMIN_USER"), os.Getenv("POWERADMIN_PAS
 | `WithRetryBackoff`      | Custom backoff strategy (defaults to exp + jitter)   |
 | `WithDebugWriter`       | Log requests to an `io.Writer` (e.g. `os.Stderr`)    |
 | `WithInsecure()` | Disable TLS certificate verification for isolated tests only |
-| `WithInstrumentation`   | **Unreleased** · Record [Prometheus metrics](#prometheus-metrics) in a supplied registry |
+| `WithInstrumentation`   | **v5.1.0** · Record [Prometheus metrics](#prometheus-metrics) in a supplied registry |
 
 Use a trusted CA for private servers. With `WithInsecure()`, an attacker can
 impersonate the server and capture credentials. Never use real keys in this mode.
@@ -47,9 +47,9 @@ impersonate the server and capture credentials. Never use real keys in this mode
 exponential backoff and jitter. `n` is the total number of attempts including
 the first one; values below 2 disable retrying.
 
-**Unreleased** methods disable retries and redirects for DNSSEC key imports, bulk and
-RRSet dry runs, conditional writes, change request mutations, API key management, NOTIFY and
-Retrieve. This also applies to HTTP 429.
+SDK v5.1.0 disables retries and redirects for DNSSEC key imports, bulk and
+RRSet dry runs, conditional writes, change request mutations, API key
+management, NOTIFY and Retrieve. This also applies to HTTP 429.
 
 Other requests retry HTTP 429. Network errors and 5xx responses are
 only retried for idempotent methods (GET, PUT, DELETE): a POST or PATCH that
@@ -72,14 +72,14 @@ poweradmin.WithDebugWriter(os.Stderr)
 ```
 
 Debug output includes request paths, status codes, durations and retry attempts.
-Unreleased builds omit query strings from debug output and redact
+SDK v5.1.0 omits query strings from debug output and redacts
 transport failures for requests with query parameters. The original cause
 remains available to `errors.Is` and `errors.As`. Avoid logging unwrapped
 errors or raw request URLs, which may contain names, email addresses or DNS data.
 
 ## Prometheus metrics
 
-**SDK Unreleased** · [Requirements](compatibility.md#feature-availability)
+**SDK v5.1.0** · [Requirements](compatibility.md#feature-availability)
 
 Pass a `prometheus.Registerer` to enable client metrics. For example, use
 `prometheus` and `prometheus/promhttp` from `github.com/prometheus/client_golang`

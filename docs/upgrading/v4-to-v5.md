@@ -83,4 +83,4 @@ go mod tidy
 go test ./...
 ```
 
-See the [SDK guides](../README.md) for feature examples and server requirements.
+Next, follow [v5.0.0 to v5.1.0](v5.0-to-v5.1.md) to adopt the new features.

@@ -15,37 +15,62 @@ Poweradmin 4.3.0 introduced named response fields such as `data.zones`,
 
 ## Feature availability
 
-The SDK column compares [v5.0.0](https://github.com/contentways/poweradmin-go/releases/tag/v5.0.0)
-with `main`. **v5.0.0** means the release includes the feature, even if an
-earlier major version introduced it. **Unreleased** requires a
-[local checkout](../CONTRIBUTING.md#testing-unreleased-changes).
-The server column describes an independent requirement. A linked Poweradmin
-PR identifies the required implementation. Check the deployed server before
-using it, particularly when running a backport.
+The SDK column identifies the baseline (v5.0.0) or the target release for
+an addition ([v5.1.0](upgrading/v5.0-to-v5.1.md)). Check the deployed
+Poweradmin version separately. The columns refer to upstream
+[4.3.0](https://github.com/poweradmin/poweradmin/tree/v4.3.0),
+[4.4.3](https://github.com/poweradmin/poweradmin/tree/v4.4.3),
+[4.5.1](https://github.com/poweradmin/poweradmin/tree/v4.5.1) and
+[master at 548fd34](https://github.com/poweradmin/poweradmin/tree/548fd34fe661315ac1c26aec7ca886bd8d4fb406).
+Backports and later builds may differ. **Yes** means server support exists.
+Permissions, enabled backends and local configuration still apply.
 
-| Feature | SDK | Poweradmin requirement |
+| Feature | SDK | 4.3.0 | 4.4.3 | 4.5.1 | master |
+| --- | --- | --- | --- | --- | --- |
+| [Zones, records, RRSets, users, groups and templates](api.md#resources) | v5.0.0 | Yes | Yes | Yes | Yes |
+| [Basic bulk operations](bulk.md#explicit-zero-values-in-bulk-updates) and [single-record PTR creation](api.md#single-record-ptr-creation) | v5.0.0 | Yes | Yes | Yes | Yes |
+| [PTR updates, bulk change reasons and group options](api.md#poweradmin-45-additions) | v5.0.0 | No | No | Yes | Yes |
+| [DNSSEC signing and key management](dnssec.md#dnssec) | v5.0.0 | No | No | Yes | Yes |
+| [Server status](api.md#server-status) and [dynamic DNS](zones.md#dynamic-dns) | v5.0.0 | No | No | Yes | Yes |
+| [Prometheus metrics](client.md#prometheus-metrics) and [local scope checks](api-keys.md#api-key-scopes) | v5.1.0 | Local | Local | Local | Local |
+| [Checked RRSet responses](records.md#checked-rrset-operations) | v5.1.0 | Yes | Yes | Yes | Yes |
+| [Filtering, sorting and pagination](lists.md) | v5.1.0 | Partial | Partial | Partial | Yes |
+| [Zone.CreateWithResult](zones.md#zone-creation-results) | v5.1.0 | ID only | ID only | ID only | ID + optional details |
+| [Stored record comments](records.md#record-comments), including bulk | v5.1.0 | No | No | No | Yes |
+| [DNSSEC key import](dnssec.md#importing-a-dnssec-key) | v5.1.0 | No | No | No | Yes |
+| [Bulk warnings and PTR creation](bulk.md#bulk-warnings-and-companion-ptr-records) | v5.1.0 | No | No | No | Yes |
+| [Bulk previews](bulk.md#preview-bulk-record-changes) | v5.1.0 | No | No | No | Yes |
+| [Change requests](changes.md#change-requests) | v5.1.0 | No | No | No | Yes, with `approval.enabled` |
+
+- **Local** means the SDK can perform the operation without an additional endpoint.
+  Supply scope rules yourself. Only the server can enforce permissions.
+- **Partial** includes pagination for zones and users. Older servers can ignore
+  `q`, `sort` or resource filters. Check returned items before acting on them.
+- Zone creation can return an ID without a DNSSEC outcome or
+  [shadowed records](https://github.com/poweradmin/poweradmin/pull/1730).
+  Missing fields give no assurance about signing or hidden records.
+- [Key import](https://github.com/poweradmin/poweradmin/pull/1603) requires
+  a separate endpoint even when key generation works. Use HTTPS for imports.
+- A bulk change reason documents a request. A stored record comment belongs
+  to a DNS record and requires separate support.
+
+## Pending server features
+
+SDK v5.1.0 provides the following methods and rules. None of the four upstream
+snapshots above includes the corresponding server change. Check the linked PR
+and verify the implementation on your deployment before using it.
+
+| Feature | Required Poweradmin change | Deployment check |
 | --- | --- | --- |
-| [Zones, records, RRSets, users, groups and templates](api.md#resources) | v5.0.0 | 4.3.0+ |
-| [Bulk updates and explicit zero values](bulk.md#explicit-zero-values-in-bulk-updates) | v5.0.0 | 4.3.0+ for basic bulk operations |
-| [DNSSEC signing and key management](dnssec.md#dnssec) | v5.0.0 | 4.5+ |
-| [Server status](api.md#server-status) and [dynamic DNS](zones.md#dynamic-dns) | v5.0.0 | 4.5+ |
-| [Single-record PTRs, change reasons and group options](api.md#poweradmin-45-additions) | v5.0.0 | 4.5+ |
-| [Prometheus metrics](client.md#prometheus-metrics) | Unreleased | Client-side instrumentation |
-| [Filtering, sorting and pagination options](lists.md) | Unreleased | Endpoint-specific filters and sort fields |
-| [Zone creation results](zones.md#zone-creation-results) | Unreleased | Optional signing and [shadowed record details](https://github.com/poweradmin/poweradmin/pull/1730) |
-| [Record comments](records.md#record-comments) | Unreleased | Stored record comments in API v2 |
-| [DNSSEC key import](dnssec.md#importing-a-dnssec-key) | Unreleased | [Key import endpoint](https://github.com/poweradmin/poweradmin/pull/1603) |
-| [Bulk warnings and PTR creation](bulk.md#bulk-warnings-and-companion-ptr-records) | Unreleased | Bulk `create_ptr` and warning support |
-| [Bulk previews](bulk.md#preview-bulk-record-changes) | Unreleased | Bulk `dry_run` support |
-| [RRSet previews](records.md#previewing-an-rrset-replacement) | Unreleased | [#2075](https://github.com/poweradmin/poweradmin/pull/2075) |
-| [Conditional writes](records.md#conditional-record-and-rrset-writes) | Unreleased | [#2076](https://github.com/poweradmin/poweradmin/pull/2076) |
-| [Capabilities](api.md#discovering-api-capabilities) | Unreleased | [#2088](https://github.com/poweradmin/poweradmin/pull/2088) |
-| [Change requests](changes.md#change-requests) | Unreleased | Approval endpoints and `approval.enabled` |
-| [Audit log](changes.md#audit-log) | Unreleased | [#2093](https://github.com/poweradmin/poweradmin/pull/2093) and administrator access |
-| [NOTIFY and Retrieve](zones.md#zone-transfers) | Unreleased | [#2094](https://github.com/poweradmin/poweradmin/pull/2094) and PowerDNS API access |
-| [API key lifecycle](api-keys.md#api-key-management) | Unreleased | [#2091](https://github.com/poweradmin/poweradmin/pull/2091) and HTTPS |
-| [API key templates](api-keys.md#dedicated-api-key-permission-templates) | Unreleased | [#2090](https://github.com/poweradmin/poweradmin/pull/2090) and HTTPS |
-| [Local scope checks](api-keys.md#api-key-scopes) | Unreleased | Supply [record](https://github.com/poweradmin/poweradmin/pull/2077) and [zone settings](https://github.com/poweradmin/poweradmin/pull/2089) rules separately |
+| [RRSet previews](records.md#previewing-an-rrset-replacement) | [#2075](https://github.com/poweradmin/poweradmin/pull/2075) | Separate from bulk previews |
+| [If-Match writes](records.md#conditional-record-and-rrset-writes) | [#2076](https://github.com/poweradmin/poweradmin/pull/2076) | All replicas enforce the condition and proxies preserve headers |
+| [Record and ACME restrictions](api-keys.md#api-key-scopes) | [#2077](https://github.com/poweradmin/poweradmin/pull/2077) | Supply rules separately for local checks |
+| [Capability discovery](api.md#discovering-api-capabilities) | [#2088](https://github.com/poweradmin/poweradmin/pull/2088) | A missing endpoint or flag leaves support unconfirmed |
+| [Zone settings restrictions](api-keys.md#api-key-scopes) | [#2089](https://github.com/poweradmin/poweradmin/pull/2089) | Supply settings restrictions separately |
+| [API key permission templates](api-keys.md#dedicated-api-key-permission-templates) | [#2090](https://github.com/poweradmin/poweradmin/pull/2090) | HTTPS and dedicated `api_key` templates |
+| [API key lifecycle](api-keys.md#api-key-management) | [#2091](https://github.com/poweradmin/poweradmin/pull/2091) | HTTPS and permission to manage keys |
+| [Audit log](changes.md#audit-log) | [#2093](https://github.com/poweradmin/poweradmin/pull/2093) | Administrator access |
+| [NOTIFY and Retrieve](zones.md#zone-transfers) | [#2094](https://github.com/poweradmin/poweradmin/pull/2094) | PowerDNS API access and an eligible zone type |
 
 ## Before a dry run
 
