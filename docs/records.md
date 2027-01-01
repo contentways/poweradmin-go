@@ -27,6 +27,39 @@ For a complete set of values at a given name and type, use
 `client.RRSet.Get(ctx, zone.ID, "www", "A")`. An RRSet upsert replaces the
 set, so include all values you want to keep.
 
+## Checked RRSet operations
+
+**SDK Unreleased** · Poweradmin API v2
+
+Use `sets := client.RRSet.Checked()` to validate complete RRSet responses
+and disable HTTP redirects and SDK retries for these calls. Existing methods
+on `client.RRSet` keep their original signatures. For dotted owners, checked
+reads and replacements can require access to the zone details to compare
+relative names. Lists distinguish an empty array from a missing collection.
+
+```go
+sets := client.RRSet.Checked()
+set, resp, err := sets.Get(ctx, zone.ID, "www", "A")
+if err != nil {
+    log.Fatal(err)
+}
+tag := resp.RRSetETag()
+if tag == "" {
+    log.Fatal("server did not supply a version")
+}
+_, err = sets.IfMatch(tag).Upsert(ctx, zone.ID, poweradmin.RRSetUpsertOpts{
+    Name: set.Name, Type: set.Type, TTL: 300, Records: set.Records,
+})
+if err != nil {
+    log.Fatal(err)
+}
+```
+
+A checked replacement requires HTTP 200 and matching owner, type, TTL and
+members. A checked deletion requires HTTP 204. Read back the target before
+retrying after `ErrRRSetUnconfirmed` or `ErrIfMatchUnconfirmed`. A stale
+version can be detected with `poweradmin.IsPreconditionFailed(err)`.
+
 ## Record comments
 
 **SDK Unreleased** · [Requirements](compatibility.md#feature-availability)
