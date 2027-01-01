@@ -78,7 +78,7 @@ func TestRecordCommentRead(t *testing.T) {
 				writeEnvelope(t, w, 200, map[string]any{"record": tc.data})
 			})
 			rec, _, err := c.Record.GetByIDWithComment(t.Context(), 5, "42")
-			if err != nil || rec.ID != "42" || (rec.Comment == nil) != (tc.want == nil) || rec.Comment != nil && *rec.Comment != *tc.want {
+			if err != nil || rec.ID != "42" || rec.CommentPresent != (tc.name != "legacy") || (rec.Comment == nil) != (tc.want == nil) || rec.Comment != nil && *rec.Comment != *tc.want {
 				t.Fatalf("read: %+v %v", rec, err)
 			}
 		})

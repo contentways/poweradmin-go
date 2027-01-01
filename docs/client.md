@@ -72,7 +72,10 @@ poweradmin.WithDebugWriter(os.Stderr)
 ```
 
 Debug output includes request paths, status codes, durations and retry attempts.
-Query parameters can contain names and email addresses.
+Unreleased builds omit query strings from debug output and redact
+transport failures for requests with query parameters. The original cause
+remains available to `errors.Is` and `errors.As`. Avoid logging unwrapped
+errors or raw request URLs, which may contain names, email addresses or DNS data.
 
 ## Prometheus metrics
 

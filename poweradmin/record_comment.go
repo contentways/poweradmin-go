@@ -4,8 +4,12 @@ package poweradmin
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/contentways/poweradmin-go/v5/poweradmin/schema"
 )
@@ -16,16 +20,28 @@ import (
 type RecordWithComment struct {
 	Record
 	Comment *string
+	// CommentPresent distinguishes an explicit null from a server that omitted the field.
+	CommentPresent bool `json:"-"`
 }
 
 // Keep the original v5 Record and schema.Record layouts for positional literals.
 type recordWithComment struct {
 	schema.Record
-	Comment *string `json:"comment"`
+	Comment optionalComment `json:"comment"`
+}
+
+type optionalComment struct {
+	value   *string
+	present bool
+}
+
+func (c *optionalComment) UnmarshalJSON(data []byte) error {
+	c.present = true
+	return json.Unmarshal(data, &c.value)
 }
 
 func (s recordWithComment) record() *RecordWithComment {
-	return &RecordWithComment{Record: RecordFromSchema(s.Record), Comment: s.Comment}
+	return &RecordWithComment{Record: RecordFromSchema(s.Record), Comment: s.Comment.value, CommentPresent: s.Comment.present}
 }
 
 type recordCommentResponse struct {
@@ -49,6 +65,42 @@ func (r *RecordClient) GetByIDWithComment(ctx context.Context, zoneID int, recor
 	return result.Record.record(), resp, nil
 }
 
+// ErrRecordWriteUnconfirmed means a successful HTTP response did not confirm
+// the stored record. Check the zone before retrying the write.
+var ErrRecordWriteUnconfirmed = errors.New("poweradmin: record write unconfirmed, check the zone before retrying")
+
+type recordWriteResponse struct {
+	Record json.RawMessage `json:"record"`
+}
+
+func (result recordWriteResponse) written(zoneID int, resp *Response, err error) (*RecordWithComment, *Response, error) {
+	if err != nil {
+		if resp != nil && resp.Response != nil && resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			return nil, resp, fmt.Errorf("%w: %w", ErrRecordWriteUnconfirmed, err)
+		}
+		return nil, resp, err
+	}
+	var row recordWithComment
+	var fields map[string]json.RawMessage
+	if !decodeUniqueObject(result.Record, &fields) || json.Unmarshal(result.Record, &row) != nil {
+		return nil, resp, ErrRecordWriteUnconfirmed
+	}
+	// SQL backends return positive integers. Opaque PowerDNS IDs are strings.
+	if id := fields["id"]; len(id) > 0 && id[0] != '"' {
+		if _, err := strconv.ParseUint(string(id), 10, 64); err != nil {
+			return nil, resp, ErrRecordWriteUnconfirmed
+		}
+	}
+	rec := row.record()
+	// PowerDNS can change the ID during an update. Accept opaque IDs but
+	// reject invalid path segments and a conflicting zone when supplied.
+	if !validSegment(rec.ID) || strings.IndexFunc(rec.ID, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 ||
+		normalizedRecordID(rec.ID) == "0" || (fields["zone_id"] != nil && rec.ZoneID != zoneID) {
+		return nil, resp, ErrRecordWriteUnconfirmed
+	}
+	return rec, resp, nil
+}
+
 type recordCreateWithCommentRequest struct {
 	schema.RecordCreateRequest
 	Comment string `json:"comment,omitempty"`
@@ -69,12 +121,9 @@ func (opts RecordCreateOpts) createRequest(comment string) recordCreateWithComme
 // CreateWithComment creates a record with an optional stored comment.
 func (r *RecordClient) CreateWithComment(ctx context.Context, zoneID int, opts RecordCreateOpts, comment string) (*RecordWithComment, *Response, error) {
 	req := opts.createRequest(comment)
-	var result recordCommentResponse
-	resp, err := r.client.post(ctx, fmt.Sprintf("zones/%d/records", zoneID), req, &result)
-	if err != nil {
-		return nil, resp, err
-	}
-	return result.Record.record(), resp, nil
+	var result recordWriteResponse
+	resp, err := r.client.post(ctx, fmt.Sprintf("zones/%d/records", zoneID), req, strictResult{&result})
+	return result.written(zoneID, resp, err)
 }
 
 type recordUpdateWithCommentRequest struct {
@@ -98,12 +147,9 @@ func (opts RecordUpdateOpts) updateRequest(comment *string) recordUpdateWithComm
 // Pass a pointer to an empty string to clear it.
 func (r *RecordClient) UpdateWithComment(ctx context.Context, zoneID int, recordID string, opts RecordUpdateOpts, comment *string) (*RecordWithComment, *Response, error) {
 	req := opts.updateRequest(comment)
-	var result recordCommentResponse
-	resp, err := r.client.put(ctx, fmt.Sprintf("zones/%d/records/%s", zoneID, recordID), req, &result)
-	if err != nil {
-		return nil, resp, err
-	}
-	return result.Record.record(), resp, nil
+	var result recordWriteResponse
+	resp, err := r.client.put(ctx, fmt.Sprintf("zones/%d/records/%s", zoneID, recordID), req, strictResult{&result})
+	return result.written(zoneID, resp, err)
 }
 
 // ListWithComments returns one page of records including their stored comments.
@@ -122,7 +168,7 @@ func (r *RecordClient) ListWithComments(ctx context.Context, zoneID int, opts Re
 		if err := checkRecordFilters(opts.Type, opts.Name, opts.Content, s.Type, s.Name, s.Content); err != nil {
 			return nil, resp, err
 		}
-		if strings.TrimSpace(opts.Comment) != "" && (s.Comment == nil || !matchesSubstring(*s.Comment, opts.Comment)) {
+		if strings.TrimSpace(opts.Comment) != "" && (s.Comment.value == nil || !matchesSubstring(*s.Comment.value, opts.Comment)) {
 			return nil, resp, fmt.Errorf("%w: comment", ErrFilterMismatch)
 		}
 		records[i] = s.record()

@@ -137,6 +137,22 @@ func (c *Client) buildURL(path string) string {
 	return fmt.Sprintf("%s/api/%s/%s", c.baseURL, c.apiVersion, path)
 }
 
+// A transport or redirect error can repeat the entire URL, including filters.
+// Keep the cause available to errors.Is and errors.As without printing it.
+type queryRequestError struct{ cause error }
+
+func (e *queryRequestError) Unwrap() error { return e.cause }
+func (e *queryRequestError) Error() string {
+	switch {
+	case errors.Is(e.cause, context.Canceled):
+		return "poweradmin: request canceled"
+	case errors.Is(e.cause, context.DeadlineExceeded):
+		return "poweradmin: request timed out"
+	default:
+		return "poweradmin: request failed (query redacted)"
+	}
+}
+
 // do executes an HTTP request and returns the raw [http.Response] wrapped in a
 // [Response]. The caller is responsible for closing the body — typically via
 // the [Client.parse] helper. When retry is configured, transient failures
@@ -153,6 +169,7 @@ func (c *Client) do(ctx context.Context, method, path string, body any) (*Respon
 	}
 
 	reqURL := c.buildURL(path)
+	logPath, _, hasQuery := strings.Cut(path, "?")
 	maxAttempts := 1
 	if c.retry != nil {
 		maxAttempts = c.retry.maxAttempts
@@ -181,6 +198,9 @@ func (c *Client) do(ctx context.Context, method, path string, body any) (*Respon
 		}
 		req, err := http.NewRequestWithContext(ctx, method, reqURL, rdr)
 		if err != nil {
+			if hasQuery {
+				return nil, &queryRequestError{err}
+			}
 			return nil, fmt.Errorf("poweradmin: create request: %w", err)
 		}
 
@@ -205,7 +225,10 @@ func (c *Client) do(ctx context.Context, method, path string, body any) (*Respon
 		dur := time.Since(start)
 
 		if err != nil {
-			c.debugf("%s %s -> ERR %v (%s)", method, path, err, dur)
+			if hasQuery {
+				err = &queryRequestError{err}
+			}
+			c.debugf("%s %s -> ERR (%s)", method, logPath, dur)
 			// A non-nil response with an error means CheckRedirect refused the redirect.
 			if httpResp != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 				return nil, err
@@ -218,11 +241,11 @@ func (c *Client) do(ctx context.Context, method, path string, body any) (*Respon
 			continue
 		}
 
-		c.debugf("%s %s -> %d (%s)", method, path, httpResp.StatusCode, dur)
+		c.debugf("%s %s -> %d (%s)", method, logPath, httpResp.StatusCode, dur)
 
 		if shouldRetryStatus(method, httpResp.StatusCode) && attempt+1 < maxAttempts {
 			if err := httpResp.Body.Close(); err != nil {
-				c.debugf("close response body: %v", err)
+				c.debugf("failed to close response body")
 			}
 			lastErr = fmt.Errorf("poweradmin: HTTP %d", httpResp.StatusCode)
 			retryReason = "server_error"
@@ -250,7 +273,7 @@ func (c *Client) debugf(format string, args ...any) {
 func (c *Client) parse(resp *Response, result any) error {
 	defer func() {
 		if err := resp.Body.Close(); err != nil {
-			c.debugf("close response body: %v", err)
+			c.debugf("failed to close response body")
 		}
 	}()
 

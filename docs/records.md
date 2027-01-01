@@ -34,9 +34,15 @@ set, so include all values you want to keep.
 Use the comment-aware methods on `client.Record` with Poweradmin servers
 that expose `comment` on API v2 records. They preserve the original v5
 record types and interfaces. `RecordWithComment` embeds `Record` and adds
-`Comment *string`. A nil pointer means the server returned null or omitted
-the field. Older servers, including 4.5.1, may accept a write and ignore
+`Comment *string` and `CommentPresent bool`. A nil pointer with
+`CommentPresent` set means the server returned JSON null. If the field is
+missing, clearing a comment is unconfirmed. Older servers, including 4.5.1, may accept a write and ignore
 the comment. Check the returned value if persistence matters.
+
+For single-record creation and updates, use
+`errors.Is(err, poweradmin.ErrRecordWriteUnconfirmed)` to detect a successful
+HTTP status without a usable record confirmation. Inspect the zone before
+retrying. An update can change the opaque ID returned by PowerDNS.
 
 ```go
 rec, _, err := client.Record.CreateWithComment(ctx, zoneID, poweradmin.RecordCreateOpts{
