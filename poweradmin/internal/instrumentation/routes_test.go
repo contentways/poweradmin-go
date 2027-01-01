@@ -20,6 +20,7 @@ func TestMetricEndpoint(t *testing.T) {
 		"zones/42/records/opaque%2Fvalue":   "/zones/{id}/records/{record_id}",
 		"zones/42/rrsets/private.example/A": "/zones/{id}/rrsets/{name}/{type}",
 		"zones/42/metadata/ALSO-NOTIFY":     "/zones/{id}/metadata/{kind}",
+		"zones/42/dnssec/keys/import":       "/zones/{id}/dnssec/keys/import",
 		"zones/42/dnssec/keys/3":            "/zones/{id}/dnssec/keys/{key_id}",
 		"groups/1/members/2":                "/groups/{id}/members/{user_id}",
 		"zone-templates/4/records/6":        "/zone-templates/{id}/records/{record_id}",

@@ -9,7 +9,7 @@ import "strings"
 var metricRoutes = []string{
 	"/zones", "/zones/{id}", "/zones/{id}/records", "/zones/{id}/records/bulk", "/zones/{id}/records/{record_id}",
 	"/zones/{id}/rrsets", "/zones/{id}/rrsets/{name}/{type}",
-	"/zones/{id}/dnssec", "/zones/{id}/dnssec/keys", "/zones/{id}/dnssec/keys/{key_id}", "/zones/{id}/dnssec/rectify",
+	"/zones/{id}/dnssec", "/zones/{id}/dnssec/keys", "/zones/{id}/dnssec/keys/import", "/zones/{id}/dnssec/keys/{key_id}", "/zones/{id}/dnssec/rectify",
 	"/zones/{id}/metadata", "/zones/{id}/metadata/{kind}", "/zones/{id}/owners", "/zones/{id}/owners/{user_id}",
 	"/users", "/users/{id}", "/groups", "/groups/{id}", "/groups/{id}/members", "/groups/{id}/members/{user_id}",
 	"/groups/{id}/zones", "/groups/{id}/zones/{zone_id}",

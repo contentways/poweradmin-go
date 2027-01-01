@@ -10,6 +10,7 @@ import "github.com/contentways/poweradmin-go/v5/poweradmin/schema"
 //goverter:name schemaConverter
 type converter interface {
 	ZoneFromSchema(s schema.Zone) Zone
+	ZoneCreateResultFromSchema(s schema.ZoneCreateResultResponse) ZoneCreateResult
 	ZoneToSchema(z Zone) schema.Zone
 	RecordFromSchema(s schema.Record) Record
 	RecordToSchema(r Record) schema.Record

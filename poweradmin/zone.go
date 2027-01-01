@@ -4,7 +4,6 @@ package poweradmin
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/url"
 
@@ -172,31 +171,7 @@ func (z *ZoneClient) All(ctx context.Context) ([]*Zone, error) {
 // Create creates a new [Zone] and returns the new ID.
 // Call [ZoneClient.GetByID] to fetch the full object.
 func (z *ZoneClient) Create(ctx context.Context, opts ZoneCreateOpts) (int, *Response, error) {
-	if opts.WithoutUserOwner && opts.OwnerUserID != nil {
-		return 0, nil, errors.New("poweradmin: ZoneCreateOpts: OwnerUserID and WithoutUserOwner are mutually exclusive")
-	}
-	if opts.WithoutUserOwner && len(opts.GroupIDs) == 0 {
-		return 0, nil, errors.New("poweradmin: ZoneCreateOpts: WithoutUserOwner requires GroupIDs")
-	}
-	req := schema.ZoneCreateRequest{
-		Name:         opts.Name,
-		Type:         string(opts.Type),
-		Master:       opts.Masters,
-		Account:      opts.Account,
-		Description:  opts.Description,
-		Template:     opts.TemplateID,
-		EnableDNSSEC: opts.EnableDNSSEC,
-		GroupIDs:     opts.GroupIDs,
-		SOAEditAPI:   opts.SOAEditAPI,
-	}
-	switch {
-	case opts.WithoutUserOwner:
-		req.OwnerUserID = schema.OwnerUserIDNull()
-	case opts.OwnerUserID != nil:
-		req.OwnerUserID = schema.OwnerUserIDValue(*opts.OwnerUserID)
-	}
-	var result schema.ZoneCreateResponse
-	resp, err := z.client.post(ctx, "zones", req, &result)
+	result, resp, err := z.create(ctx, opts, false)
 	if err != nil {
 		return 0, resp, err
 	}

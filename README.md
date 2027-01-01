@@ -272,6 +272,44 @@ For a complete set of values at a given name and type, use
 `client.RRSet.Get(ctx, zone.ID, "www", "A")`. An RRSet upsert replaces the
 set, so include all values you want to keep.
 
+## Zone creation results
+
+Use `Zone.CreateWithResult` to see the signing outcome and records hidden
+by a new child zone. It sends the same request as `Zone.Create`, which
+continues to return just the ID and HTTP response on success.
+
+```go
+created, _, err := client.Zone.CreateWithResult(ctx, poweradmin.ZoneCreateOpts{
+    Name: "shop.example.org", Type: poweradmin.ZoneTypeMaster,
+    EnableDNSSEC: true, TemplateID: templateID,
+})
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Println("Created zone", created.ZoneID)
+if outcome := created.DNSSEC; outcome != nil {
+    fmt.Println("DNSSEC signing", *outcome)
+}
+if hidden := created.ShadowedRecords; hidden != nil {
+    for _, rr := range hidden.Records {
+        fmt.Println("Hidden in parent zone", hidden.ParentZone, rr.Name, rr.Type)
+    }
+}
+```
+
+Both methods require a positive zone ID in the response. `Create` ignores
+all extra fields. `CreateWithResult` decodes the additional fields and
+reports malformed diagnostics. Check whether the zone already exists before
+retrying after a response error.
+
+Zone creation can succeed even if signing fails. Compare the reported
+`ZoneSigningOutcome` with `poweradmin.ZoneSigningSigned` to check for
+successful signing. Unknown outcomes keep their original string value.
+For example, `invalid_zone` can indicate
+missing nameserver records. A nil outcome means the server did not report
+one. The server reports hidden records only when the caller can view the
+parent. Both optional fields can be absent on older releases.
+
 ## Record comments
 
 Use the comment-aware methods on `client.Record` with Poweradmin servers
@@ -341,9 +379,8 @@ on the same name and type, the last one wins.
 
 ## DNSSEC
 
-All DNSSEC endpoints, including `/zones/{id}/dnssec`, are new in Poweradmin
-4.5; on 4.4.x every call below answers 404. Signing a zone and reading its DS
-records is part of `client.Zone`:
+Poweradmin 4.5 introduced zone signing and DNSSEC key management. Import
+requires a newer server. Use `client.Zone` for signing and reading DS records.
 
 ```go
 dnssec, _, err := client.Zone.SetDNSSEC(ctx, zoneID, true)
@@ -381,6 +418,39 @@ need neither. If Poweradmin cannot reach PowerDNS, the key endpoints answer
 502; `AddKey` can also answer 500 if PowerDNS becomes unreachable between the
 key check and the write. `Rectify` answers 409 for unsigned, presigned,
 secondary and consumer zones.
+
+### Importing a DNSSEC key
+
+On servers supporting `POST /zones/{id}/dnssec/keys/import`, use an
+ISC/BIND private key read from a trusted source. PowerDNS determines the
+algorithm and key size. PEM input is unsupported. Imported keys default
+to inactive. Poweradmin 4.5.1 and earlier return 404 for this endpoint.
+
+```go
+imported, _, err := client.DNSSEC.ImportKey(ctx, zoneID, poweradmin.DNSSECKeyImportOpts{
+    Type:       poweradmin.DNSSECKeyTypeZSK,
+    PrivateKey: string(keyBytes),
+})
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Println("Imported key", imported.ID, imported.Algorithm, imported.Active)
+```
+
+The result embeds `DNSSECKey` and includes an optional `SEP` flag. Before
+sending the key the SDK checks for a positive zone ID, a supported key type
+(`ksk`, `zsk`, `csk`), a maximum input size of 16 KiB and the ISC/BIND
+version and algorithm headers. PowerDNS validates the key itself.
+
+Imports require HTTPS by default. For local tests with disposable keys,
+`AllowInsecureLoopback: true` permits HTTP only on literal loopback IPs
+such as `127.0.0.1` or `[::1]`. Use a trusted endpoint and transport.
+Custom transports have access to the request body.
+
+The SDK disables retries, redirects and SDK debug logging during import.
+It omits private material from formatted options and strips the request
+body and headers from the returned request copy. Errors retain the HTTP
+status with a fixed message instead of the server's error text and data.
 
 ## Server status
 
@@ -581,7 +651,8 @@ when constructing errors in tests.
 exponential backoff and jitter. `n` is the total number of attempts including
 the first one; values below 2 disable retrying.
 
-HTTP 429 is retried for every request. Network errors and 5xx responses are
+DNSSEC key imports are never retried, even on HTTP 429. Other requests
+retry HTTP 429. Network errors and 5xx responses are
 only retried for idempotent methods (GET, PUT, DELETE): a POST or PATCH that
 failed with a 502 may already have been applied by the server, and replaying
 it could create a duplicate zone or record.
