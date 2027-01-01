@@ -49,12 +49,13 @@ func (r *RecordClient) GetByIDWithComment(ctx context.Context, zoneID int, recor
 	return result.Record.record(), resp, nil
 }
 
-// CreateWithComment creates a record with an optional stored comment.
-func (r *RecordClient) CreateWithComment(ctx context.Context, zoneID int, opts RecordCreateOpts, comment string) (*RecordWithComment, *Response, error) {
-	req := struct {
-		schema.RecordCreateRequest
-		Comment string `json:"comment,omitempty"`
-	}{Comment: comment, RecordCreateRequest: schema.RecordCreateRequest{
+type recordCreateWithCommentRequest struct {
+	schema.RecordCreateRequest
+	Comment string `json:"comment,omitempty"`
+}
+
+func (opts RecordCreateOpts) createRequest(comment string) recordCreateWithCommentRequest {
+	return recordCreateWithCommentRequest{Comment: comment, RecordCreateRequest: schema.RecordCreateRequest{
 		Name:      opts.Name,
 		Type:      opts.Type,
 		Content:   opts.Content,
@@ -63,6 +64,11 @@ func (r *RecordClient) CreateWithComment(ctx context.Context, zoneID int, opts R
 		Disabled:  opts.Disabled,
 		CreatePTR: opts.CreatePTR,
 	}}
+}
+
+// CreateWithComment creates a record with an optional stored comment.
+func (r *RecordClient) CreateWithComment(ctx context.Context, zoneID int, opts RecordCreateOpts, comment string) (*RecordWithComment, *Response, error) {
+	req := opts.createRequest(comment)
 	var result recordCommentResponse
 	resp, err := r.client.post(ctx, fmt.Sprintf("zones/%d/records", zoneID), req, &result)
 	if err != nil {
@@ -71,13 +77,13 @@ func (r *RecordClient) CreateWithComment(ctx context.Context, zoneID int, opts R
 	return result.Record.record(), resp, nil
 }
 
-// UpdateWithComment updates a record. A nil comment leaves it unchanged.
-// Pass a pointer to an empty string to clear it.
-func (r *RecordClient) UpdateWithComment(ctx context.Context, zoneID int, recordID string, opts RecordUpdateOpts, comment *string) (*RecordWithComment, *Response, error) {
-	req := struct {
-		schema.RecordUpdateRequest
-		Comment *string `json:"comment,omitempty"`
-	}{Comment: comment, RecordUpdateRequest: schema.RecordUpdateRequest{
+type recordUpdateWithCommentRequest struct {
+	schema.RecordUpdateRequest
+	Comment *string `json:"comment,omitempty"`
+}
+
+func (opts RecordUpdateOpts) updateRequest(comment *string) recordUpdateWithCommentRequest {
+	return recordUpdateWithCommentRequest{Comment: comment, RecordUpdateRequest: schema.RecordUpdateRequest{
 		Name:      opts.Name,
 		Type:      opts.Type,
 		Content:   opts.Content,
@@ -86,6 +92,12 @@ func (r *RecordClient) UpdateWithComment(ctx context.Context, zoneID int, record
 		Disabled:  opts.Disabled,
 		UpdatePTR: opts.UpdatePTR,
 	}}
+}
+
+// UpdateWithComment updates a record. A nil comment leaves it unchanged.
+// Pass a pointer to an empty string to clear it.
+func (r *RecordClient) UpdateWithComment(ctx context.Context, zoneID int, recordID string, opts RecordUpdateOpts, comment *string) (*RecordWithComment, *Response, error) {
+	req := opts.updateRequest(comment)
 	var result recordCommentResponse
 	resp, err := r.client.put(ctx, fmt.Sprintf("zones/%d/records/%s", zoneID, recordID), req, &result)
 	if err != nil {

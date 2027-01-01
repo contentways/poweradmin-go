@@ -30,6 +30,7 @@ const (
 type Client struct {
 	baseURL     string
 	apiVersion  string
+	ifMatch     string // Set only on a private copy for one conditional write.
 	apiKey      string
 	username    string
 	password    string
@@ -186,6 +187,9 @@ func (c *Client) do(ctx context.Context, method, path string, body any) (*Respon
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Accept", "application/json")
 		req.Header.Set("User-Agent", userAgent)
+		if c.ifMatch != "" {
+			req.Header.Set("If-Match", c.ifMatch)
+		}
 
 		if c.apiKey != "" {
 			req.Header.Set("Authorization", "Bearer "+c.apiKey)

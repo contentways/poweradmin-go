@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"reflect"
-	"strconv"
 	"strings"
 )
 
@@ -54,11 +53,7 @@ func (r *ChangeRequest) pendingFor(zoneID int) bool {
 }
 
 func (a ChangeRequestAction) matches(stored StoredChangeAction, zone string) bool {
-	id := a.RecordID
-	// Poweradmin normalizes all-digit SQL IDs. Other IDs are opaque.
-	if n, err := strconv.ParseUint(id, 10, 64); err == nil {
-		id = strconv.FormatUint(n, 10)
-	}
+	id := normalizedRecordID(a.RecordID)
 	if a.Op != stored.Op || id != stored.RecordID {
 		return false
 	}
