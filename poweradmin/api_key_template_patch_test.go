@@ -49,3 +49,26 @@ func TestAPIKeyTemplatePatch(t *testing.T) {
 		t.Fatal(reads.Load(), writes.Load())
 	}
 }
+
+func TestAPIKeyTemplatePatchValidation(t *testing.T) {
+	client := newAPIKeyClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" {
+			t.Error("unexpected write")
+			return
+		}
+		if r.URL.Path == "/api/v2/permission-templates/8" {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = fmt.Fprint(w, `{"success":false,"message":"forbidden"}`)
+			return
+		}
+		_, _ = fmt.Fprintf(w, `{"success":true,"data":{"template":%s}}`, keyTemplateFixture)
+	}).APIKey.PermissionTemplates()
+	if _, resp, err := client.Patch(t.Context(), 8, APIKeyTemplatePatch{Name: new("reader")}); err == nil || resp == nil || resp.StatusCode != http.StatusForbidden {
+		t.Fatal(resp, err)
+	}
+	for _, patch := range []APIKeyTemplatePatch{{Name: new("")}, {Descr: new(" ")}, {Permissions: []int{43, 43}}} {
+		if _, _, err := client.Patch(t.Context(), 7, patch); !errors.Is(err, errKeyTemplate) {
+			t.Fatal(err)
+		}
+	}
+}
