@@ -66,7 +66,8 @@ func WithTimeout(d time.Duration) Option {
 // retrying. Backoff defaults to [DefaultBackoff]; override via
 // [WithRetryBackoff].
 //
-// [DNSSECClient.ImportKey] and [RecordClient.BulkDryRun] never retry.
+// [DNSSECClient.ImportKey], [RecordClient.BulkDryRun], [ZoneClient.Notify],
+// [ZoneClient.Retrieve] and [APIKeyClient] methods never retry.
 // Other requests retry HTTP 429.
 // Network errors and 5xx responses are only retried for idempotent methods
 // (GET, PUT, DELETE), because a failed POST or PATCH may already have been

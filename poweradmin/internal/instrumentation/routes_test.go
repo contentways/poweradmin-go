@@ -14,21 +14,26 @@ import (
 
 func TestMetricEndpoint(t *testing.T) {
 	for path, want := range map[string]string{
-		"zones?name=private.example":        "/zones",
-		"/zones/47":                         "/zones/{id}",
-		"zones/34/records/bulk":             "/zones/{id}/records/bulk",
-		"zones/42/records/opaque%2Fvalue":   "/zones/{id}/records/{record_id}",
-		"zones/42/rrsets/private.example/A": "/zones/{id}/rrsets/{name}/{type}",
-		"zones/42/metadata/ALSO-NOTIFY":     "/zones/{id}/metadata/{kind}",
-		"zones/42/dnssec/keys/import":       "/zones/{id}/dnssec/keys/import",
-		"zones/42/dnssec/keys/3":            "/zones/{id}/dnssec/keys/{key_id}",
-		"groups/1/members/2":                "/groups/{id}/members/{user_id}",
-		"zone-templates/4/records/6":        "/zone-templates/{id}/records/{record_id}",
-		"server/status":                     "/server/status",
-		"dynamic-dns":                       "/dynamic-dns",
-		"zones/42/records/1/secret":         "unknown",
-		"unexpected/192.0.2.1":              "unknown",
-		"":                                  "unknown",
+		"zones?name=private.example":             "/zones",
+		"/zones/47":                              "/zones/{id}",
+		"zones/34/records/bulk":                  "/zones/{id}/records/bulk",
+		"zones/42/records/opaque%2Fvalue":        "/zones/{id}/records/{record_id}",
+		"zones/42/rrsets/private.example/A":      "/zones/{id}/rrsets/{name}/{type}",
+		"zones/42/metadata/ALSO-NOTIFY":          "/zones/{id}/metadata/{kind}",
+		"zones/42/dnssec/keys/import":            "/zones/{id}/dnssec/keys/import",
+		"zones/42/dnssec/keys/3":                 "/zones/{id}/dnssec/keys/{key_id}",
+		"groups/1/members/2":                     "/groups/{id}/members/{user_id}",
+		"zone-templates/4/records/6":             "/zone-templates/{id}/records/{record_id}",
+		"zones/14/notify":                        "/zones/{id}/notify",
+		"zones/17/retrieve":                      "/zones/{id}/retrieve",
+		"api-keys":                               "/api-keys",
+		"api-keys/42":                            "/api-keys/{id}",
+		"audit/changes?api_key_id=42&user=admin": "/audit/changes",
+		"server/status":                          "/server/status",
+		"dynamic-dns":                            "/dynamic-dns",
+		"zones/42/records/1/secret":              "unknown",
+		"unexpected/192.0.2.1":                   "unknown",
+		"":                                       "unknown",
 	} {
 		if got := metricEndpoint(path); got != want {
 			t.Errorf("metricEndpoint(%q) = %q, want %q", path, got, want)
@@ -67,7 +72,7 @@ func TestSDKRouteCoverage(t *testing.T) {
 				}
 			case *ast.SelectorExpr:
 				switch fn.Sel.Name {
-				case "get", "put", "patch", "post", "delete", "deleteWithBody":
+				case "get", "put", "patch", "post", "delete", "deleteWithBody", "transfer":
 					if len(c.Args) > 1 {
 						arg = c.Args[1]
 					}

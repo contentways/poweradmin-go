@@ -45,6 +45,12 @@ tool ifacemaker \
 tool ifacemaker \
     -f dynamic_dns.go -s DynamicDNSClient -i IDynamicDNSClient -p poweradmin -o zz_dynamic_dns_client_iface.go
 
+tool ifacemaker \
+    -f audit.go          -s AuditClient          -i IAuditClient          -p poweradmin -o zz_audit_client_iface.go
+
+tool ifacemaker \
+    -f api_key.go        -s APIKeyClient         -i IAPIKeyClient         -p poweradmin -o zz_api_key_client_iface.go
+
 # Generate the public functions first so goverter can load the SDK from scratch.
 tool gowrap gen -g -p . -i converter -t ./schema.tmpl -o zz_schema.go
 tool goverter gen .

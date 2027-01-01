@@ -9,6 +9,14 @@ func TestResourceClients(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var _ IAuditClient = &c.Audit
+	if c.Audit.client != c {
+		t.Error("Audit does not use its parent client")
+	}
+	var _ IAPIKeyClient = &c.APIKey
+	if c.APIKey.client != c {
+		t.Error("APIKey does not use its parent client")
+	}
 	var _ IZoneClient = &c.Zone
 	if c.Zone.client != c {
 		t.Error("Zone does not use its parent client")

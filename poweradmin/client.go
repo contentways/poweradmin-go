@@ -40,6 +40,8 @@ type Client struct {
 	metrics     *instrumentation.Metrics
 
 	// Per-resource clients
+	Audit              AuditClient
+	APIKey             APIKeyClient
 	Zone               ZoneClient
 	DNSSEC             DNSSECClient
 	ZoneTemplate       ZoneTemplateClient
@@ -96,6 +98,8 @@ func NewClient(opts ...Option) (*Client, error) {
 		c.httpClient = &hc
 	}
 
+	c.Audit = AuditClient{client: c}
+	c.APIKey = APIKeyClient{client: c}
 	c.Zone = ZoneClient{client: c}
 	c.ZoneTemplate = ZoneTemplateClient{client: c}
 	c.Record = RecordClient{client: c}
@@ -109,6 +113,17 @@ func NewClient(opts ...Option) (*Client, error) {
 	c.DynamicDNS = DynamicDNSClient{client: c}
 
 	return c, nil
+}
+
+// withoutReplay isolates redirect and retry policy for requests whose
+// bodies or effects must not be replayed, including after HTTP 429.
+func (c *Client) withoutReplay() *Client {
+	local := *c
+	hc := *c.httpClient
+	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	local.httpClient = &hc
+	local.retry = nil
+	return &local
 }
 
 // buildURL constructs the full URL for an API endpoint path.
@@ -244,6 +259,13 @@ func (c *Client) parse(resp *Response, result any) error {
 		return newAPIError(resp.StatusCode, body)
 	}
 
+	strict, check := result.(strictResult)
+	if check {
+		if !validEnvelope(body) {
+			return errors.New("poweradmin: ambiguous or incomplete API response")
+		}
+		result = strict.dst
+	}
 	var apiResp schema.APIResponse
 	if err := json.Unmarshal(body, &apiResp); err != nil {
 		return fmt.Errorf("poweradmin: parse API response: %w", err)
@@ -262,7 +284,11 @@ func (c *Client) parse(resp *Response, result any) error {
 	}
 
 	if result != nil && len(apiResp.Data) > 0 {
-		if err := json.Unmarshal(apiResp.Data, result); err != nil {
+		if check && apiResp.Data[0] == '{' {
+			if !decodeUniqueObject(apiResp.Data, result) {
+				return errors.New("poweradmin: invalid response data")
+			}
+		} else if err := json.Unmarshal(apiResp.Data, result); err != nil {
 			return fmt.Errorf("poweradmin: unmarshal response data: %w", err)
 		}
 	}
