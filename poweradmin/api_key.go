@@ -92,6 +92,11 @@ func apiKeyResponse(resp *Response, err error, want int) (*Response, error) {
 	return resp, nil
 }
 
+// ErrAPIKeyScopeUnknown means a lifecycle response contains metadata
+// outside the supported contract. Inspect the key before retrying a write.
+// No credential or potentially incomplete scope is returned.
+var ErrAPIKeyScopeUnknown = errors.New("poweradmin: cannot verify API key scope")
+
 var errAPIKeyMetadata = errors.New("poweradmin: invalid API key metadata")
 
 // Keep missing restrictions distinct from explicit null or false. A
@@ -115,6 +120,15 @@ func decodeAPIKey(raw json.RawMessage, id int) (*APIKey, error) {
 	if json.Unmarshal(raw, &key) != nil || !validAPIKeyID(key.ID) || (id != 0 && key.ID != id) ||
 		key.Name == "" || key.CreatedAt.IsZero() || key.ZoneIDs == nil {
 		return nil, errAPIKeyMetadata
+	}
+	// Additional metadata could limit the credential. Do not silently drop
+	// restrictions or expose unknown fields (which can include secrets).
+	for field := range fields {
+		switch field {
+		case "id", "name", "owner_id", "created_at", "last_used_at", "expires_at", "disabled", "read_only", "allowed_operations", "zone_ids", "permission_template_id", "status", "secret_key":
+		default:
+			return nil, fmt.Errorf("%w (ID %d)", ErrAPIKeyScopeUnknown, key.ID)
+		}
 	}
 	// Disabled takes precedence over expiry. The server owns the clock.
 	switch key.Status {
