@@ -51,11 +51,11 @@ func (r *RecordClient) previewBulk(ctx context.Context, zoneID int, ops []schema
 	path := fmt.Sprintf("zones/%d/records/bulk", zoneID)
 	probe := schema.BulkRecordOperationWithOptions{BulkRecordOperation: schema.BulkRecordOperation{Action: ops[0].Action}}
 	req := bulkRequest{Operations: []schema.BulkRecordOperationWithOptions{probe}, Comment: opts.Comment, DryRun: true}
-	resp, body, err := postDryRun(ctx, c, path, req)
+	resp, body, err := doDryRun(ctx, c, http.MethodPost, path, req)
 	if err != nil {
 		return resp, fmt.Errorf("poweradmin: bulk dry run check: %w", err)
 	}
-	if resp.StatusCode != http.StatusBadRequest || rejectedBeforeBulk(resp.StatusCode, body) {
+	if resp.StatusCode != http.StatusBadRequest || rejectedBeforeWrite(resp.StatusCode, body) {
 		if resp.StatusCode >= 300 {
 			return resp, fmt.Errorf("poweradmin: bulk dry run check: %w", newAPIError(resp.StatusCode, body))
 		}
@@ -67,7 +67,7 @@ func (r *RecordClient) previewBulk(ctx context.Context, zoneID int, ops []schema
 	}
 
 	req.Operations = ops
-	resp, body, err = postDryRun(ctx, c, path, req)
+	resp, body, err = doDryRun(ctx, c, http.MethodPost, path, req)
 	if err != nil {
 		return resp, fmt.Errorf("%w: %w", ErrBulkDryRunUnconfirmed, err)
 	}
@@ -78,7 +78,7 @@ func (r *RecordClient) previewBulk(ctx context.Context, zoneID int, ops []schema
 	if resp.StatusCode >= 400 && decodeDryRun(body, false, data) && data.validFailure(len(ops)) {
 		return resp, api
 	}
-	if rejectedBeforeBulk(resp.StatusCode, body) {
+	if rejectedBeforeWrite(resp.StatusCode, body) {
 		return resp, api
 	}
 	return resp, fmt.Errorf("%w: %w", ErrBulkDryRunUnconfirmed, api)
@@ -86,8 +86,8 @@ func (r *RecordClient) previewBulk(ctx context.Context, zoneID int, ops []schema
 
 // Inspect the original envelope before the regular API error decoder
 // discards success and collapses duplicate fields.
-func postDryRun(ctx context.Context, c *Client, path string, req bulkRequest) (*Response, []byte, error) {
-	resp, err := c.do(ctx, http.MethodPost, path, req)
+func doDryRun(ctx context.Context, c *Client, method, path string, req any) (*Response, []byte, error) {
+	resp, err := c.do(ctx, method, path, req)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -111,9 +111,9 @@ func decodeDryRun(body []byte, success bool, data *bulkReportData) bool {
 		decodeUniqueObject(env.Data, data) && data.isDryRun()
 }
 
-// A structured client rejection can precede batch processing. Missing
+// A structured client rejection can precede write processing. Missing
 // diagnostics on a server error, redirect or malformed reply prove nothing.
-func rejectedBeforeBulk(status int, body []byte) bool {
+func rejectedBeforeWrite(status int, body []byte) bool {
 	switch status {
 	case 400, 401, 403, 404, 405, 413, 415, 422, 429:
 		var env struct {

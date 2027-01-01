@@ -29,6 +29,12 @@ func TestMetricEndpoint(t *testing.T) {
 		"api-keys":                               "/api-keys",
 		"api-keys/42":                            "/api-keys/{id}",
 		"audit/changes?api_key_id=42&user=admin": "/audit/changes",
+		"capabilities":                           "/capabilities",
+		"zones/14/change-requests":               "/zones/{id}/change-requests",
+		"change-requests?zone_id=17":             "/change-requests",
+		"change-requests/123":                    "/change-requests/{id}",
+		"change-requests/123/approve":            "/change-requests/{id}/approve",
+		"change-requests/456/reject":             "/change-requests/{id}/reject",
 		"server/status":                          "/server/status",
 		"dynamic-dns":                            "/dynamic-dns",
 		"zones/42/records/1/secret":              "unknown",
@@ -72,7 +78,7 @@ func TestSDKRouteCoverage(t *testing.T) {
 				}
 			case *ast.SelectorExpr:
 				switch fn.Sel.Name {
-				case "get", "put", "patch", "post", "delete", "deleteWithBody", "transfer":
+				case "get", "put", "patch", "post", "delete", "deleteWithBody", "transfer", "decide":
 					if len(c.Args) > 1 {
 						arg = c.Args[1]
 					}

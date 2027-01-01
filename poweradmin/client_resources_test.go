@@ -9,6 +9,14 @@ func TestResourceClients(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var _ ICapabilitiesClient = &c.Capabilities
+	if c.Capabilities.client != c {
+		t.Error("Capabilities does not use its parent client")
+	}
+	var _ IChangeRequestClient = &c.ChangeRequest
+	if c.ChangeRequest.client != c {
+		t.Error("ChangeRequest does not use its parent client")
+	}
 	var _ IAuditClient = &c.Audit
 	if c.Audit.client != c {
 		t.Error("Audit does not use its parent client")

@@ -13,14 +13,15 @@ import (
 
 // APIError represents an error returned by the Poweradmin API.
 type APIError struct {
-	StatusCode int
-	Message    string
-	Details    string
-	data       string
+	StatusCode  int
+	Message     string
+	Details     string
+	data        string
+	invalidData bool // Ambiguous or unrelated diagnostics have been discarded.
 }
 
 // Data returns a copy of the JSON data from an error envelope, or nil
-// when absent or null. It may contain sensitive input. Avoid logging it.
+// when absent, null or discarded after validation. It may contain sensitive input. Avoid logging it.
 func (e *APIError) Data() json.RawMessage {
 	if e.data == "" {
 		return nil

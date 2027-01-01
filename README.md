@@ -248,6 +248,8 @@ Endpoint paths below are relative to `/api`.
 | `client.DNSSEC`               | `/v2/zones/{id}/dnssec/...` (4.5+) |
 | `client.Server`               | `/v2/server/status` (4.5+)        |
 | `client.DynamicDNS`           | `/v2/dynamic-dns` (4.5+)          |
+| `client.Capabilities`         | `/v2/capabilities`                |
+| `client.ChangeRequest`        | `/v2/change-requests`, `/v2/zones/{id}/change-requests` |
 | `client.Audit`                | `/v2/audit/changes`                |
 | `client.Zone.Notify`          | `/v2/zones/{id}/notify`            |
 | `client.Zone.Retrieve`        | `/v2/zones/{id}/retrieve`          |
@@ -282,6 +284,113 @@ for _, record := range records {
 For a complete set of values at a given name and type, use
 `client.RRSet.Get(ctx, zone.ID, "www", "A")`. An RRSet upsert replaces the
 set, so include all values you want to keep.
+
+## Discovering API capabilities
+
+[Capability discovery](https://github.com/poweradmin/poweradmin/pull/2088)
+is opt-in. Each call fetches a fresh response using the current credentials.
+Older servers may return HTTP 404. Missing or false feature flags mean the
+server does not advertise support. Unknown feature identifiers are preserved.
+
+```go
+caps, _, err := client.Capabilities.Get(ctx)
+if err != nil {
+    log.Fatal(err)
+}
+if caps.Supports(poweradmin.FeatureDNSSECKeyImport) {
+    available, known := caps.Available(poweradmin.FeatureDNSSECKeyImport)
+    if known && !available {
+        log.Print("DNSSEC key import is unavailable with this configuration or key")
+    }
+}
+```
+
+Eligibility can be unknown. Even a positive result cannot guarantee access
+to a particular zone or a healthy backend. `FeatureRRSets` alone does not
+indicate support for RRSet previews.
+
+## Previewing an RRSet replacement
+
+`RRSet.DryRun` previews the same full set you would pass to `RRSet.Upsert`.
+Use it only when **every replica** supports
+[RRSet previews](https://github.com/poweradmin/poweradmin/pull/2075).
+Older servers can ignore `dry_run` and apply a replacement.
+
+```go
+preview, _, err := client.RRSet.DryRun(ctx, zoneID, poweradmin.RRSetUpsertOpts{
+    Name: "www", Type: "A", TTL: 300,
+    Records: []poweradmin.RRSetRecord{{Content: "192.0.2.10"}},
+})
+if err != nil {
+    log.Fatal(err)
+}
+fmt.Println(len(preview.Added), len(preview.Removed), len(preview.Unchanged))
+```
+
+Each call first sends a PUT with an invalid `dry_run` value and no RRSet data.
+An expected HTTP 400 appears in metrics. Only the specific validation message
+for that field permits the preview to proceed. A different error format may
+prevent discovery. The two requests can reach different replicas.
+
+- `ErrRRSetDryRunUnsupported` means the SDK withheld the proposed records.
+- `ErrRRSetDryRunUnconfirmed` means the server may have received them.
+  Read the RRSet before retrying. Use `errors.Is` to test either error.
+
+The SDK checks the combined `Added` and `Unchanged` records against the
+requested values, including TTL, priority, disabled state and multiplicity.
+It accepts equivalent IPv6 notation, TXT quoting and common DNS target
+name formatting. Use ASCII (Punycode) for internationalized names. An
+unrecognized server transformation can yield `ErrRRSetDryRunUnconfirmed`.
+A modified record appears in both `Removed` and `Added`. Previews require
+read and write access and skip PowerDNS write-time checks. The zone can
+change between preview and replacement.
+
+## Change requests
+
+When Poweradmin has `approval.enabled` set, file record changes for review
+without applying them. A disabled approval workflow can return HTTP 404.
+
+```go
+requests, _, err := client.ChangeRequest.Create(ctx, zoneID, poweradmin.ChangeRequestCreateOpts{
+    Comment: "Move the web service",
+    Actions: []poweradmin.ChangeRequestAction{{
+        Op: poweradmin.ChangeOpAdd,
+        Record: &poweradmin.ChangeRequestRecord{
+            Name: new("www"), Type: new("A"), Content: new("192.0.2.10"), TTL: new(300),
+        },
+    }},
+})
+if err != nil {
+    log.Fatal(err)
+}
+for _, request := range requests {
+    fmt.Println(request.ID, request.Status)
+}
+```
+
+Each add or delete creates a separate request. Edits are grouped together.
+Use a string `RecordID` for edits and deletes. Nil record fields preserve
+stored values on edit. Submit `ChangeOpZoneDelete` as the only action.
+Poweradmin can omit unchanged edits. The SDK verifies returned operations,
+record IDs and explicitly submitted fields against the request.
+
+A failed submission may already have filed some requests. Inspect
+`APIError.ChangeRequestDetails()` before retrying. If diagnostics are
+ambiguous or unrelated, this method returns
+`ErrInvalidChangeRequestDiagnostics` and the SDK withholds the response
+data. Check pending requests before retrying or cancelling anything.
+
+`List` and `All` default to pending requests. Filter by `ZoneID` and
+`Status`, or use `ChangeStatusAll` for the full history. A deleted zone
+can appear with ID zero. `GetByID` includes `StaleActions` and
+`BaseSerialMismatch`. Treat the optional zone snapshot as sensitive.
+
+Reviewers can call `Approve(ctx, id, comment)` to apply changes or
+`Reject(ctx, id, comment)` to decline them. The requester can withdraw
+a pending request with `Cancel(ctx, id)`. Check the current state after
+an uncertain response before issuing another decision. A successful
+`Approve` requires a reviewer, review time and application time. A read
+may show an approved request while the backend write is still in progress.
 
 ## Audit log
 
@@ -835,8 +944,9 @@ when constructing errors in tests.
 exponential backoff and jitter. `n` is the total number of attempts including
 the first one; values below 2 disable retrying.
 
-The SDK disables retries and redirects for DNSSEC key imports, bulk dry runs,
-API key management, NOTIFY and Retrieve. This also applies to HTTP 429.
+The SDK disables retries and redirects for DNSSEC key imports, bulk and
+RRSet dry runs, change request mutations, API key management, NOTIFY and
+Retrieve. This also applies to HTTP 429.
 Other requests retry HTTP 429. Network errors and 5xx responses are
 only retried for idempotent methods (GET, PUT, DELETE): a POST or PATCH that
 failed with a 502 may already have been applied by the server, and replaying
