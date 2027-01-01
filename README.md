@@ -560,6 +560,49 @@ An invalid response leaves the outcome uncertain. Check the records before
 retrying. The existing `Bulk`, `BulkWithOpts` and `BulkWithComments` methods
 still decode only the original result fields.
 
+## Preview bulk record changes
+
+Use `Record.BulkDryRun` with the same operations and audit reason as
+`BulkWithResult`. Only use it when **every replica** supports bulk
+`dry_run`. Poweradmin 4.3.0, 4.4.3 and 4.5.1 ignore this flag and can
+apply the changes. Avoid mixed-version deployments during upgrades.
+
+```go
+// Use the operations from the previous example in place of a write.
+preview, _, err := client.Record.BulkDryRun(ctx, zoneID, ops,
+    poweradmin.BulkRecordsOpts{Comment: "Provision web server"})
+if err != nil {
+    log.Fatal(err)
+}
+log.Printf("Would create %d, update %d, delete %d",
+    preview.Created, preview.Updated, preview.Deleted)
+for _, warning := range preview.Warnings {
+    log.Printf("Preview warning: %s", warning)
+}
+```
+
+Each call first sends an incomplete operation with only the first action
+and the batch reason to the same zone. An expected HTTP 400 appears in
+logs and metrics. The SDK requires an explicit `success: false`, a single
+failed operation and a boolean `data.dry_run: true` before sending the batch.
+It rejects duplicate or ambiguous fields and checks the reply to the batch
+separately. Neither request follows redirects or uses SDK retries, even on
+HTTP 429. Configure custom transports and proxies to avoid replays too.
+
+- `errors.Is(err, poweradmin.ErrBulkDryRunUnsupported)` means the capability
+  check failed and the requested records were never sent.
+- `errors.Is(err, poweradmin.ErrBulkDryRunUnconfirmed)` means the batch may
+  have reached the server and the SDK could not confirm the preview.
+  Check the forward and reverse zones before retrying. The probe and the
+  batch can reach different servers. Use `errors.AsType[*poweradmin.APIError]`
+  to inspect an underlying API error when present.
+- For validation failures, use `APIError.BulkReport()` to inspect diagnostics.
+
+SQL previews roll back the transaction. The PowerDNS API backend validates
+against current zone data and cannot simulate all interactions within a
+batch or all checks performed by PowerDNS. A successful preview provides
+no guarantee that a later write will succeed.
+
 ## Explicit zero values in bulk updates
 
 Since SDK v4.2.1, you can explicitly send zero values.
@@ -691,8 +734,8 @@ when constructing errors in tests.
 exponential backoff and jitter. `n` is the total number of attempts including
 the first one; values below 2 disable retrying.
 
-DNSSEC key imports are never retried, even on HTTP 429. Other requests
-retry HTTP 429. Network errors and 5xx responses are
+The SDK never retries DNSSEC key imports or bulk dry runs, even on HTTP 429.
+Other requests retry HTTP 429. Network errors and 5xx responses are
 only retried for idempotent methods (GET, PUT, DELETE): a POST or PATCH that
 failed with a 502 may already have been applied by the server, and replaying
 it could create a duplicate zone or record.
